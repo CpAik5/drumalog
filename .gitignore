@@ -1,0 +1,7 @@
+build/
+cmake-build-*/
+render-out/
+.DS_Store
+.idea/
+.vscode/
+*.user
