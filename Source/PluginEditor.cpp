@@ -236,7 +236,12 @@ void DrumalogEditor::paintContent (juce::Graphics& g)
         g.fillEllipse ((float) logoArea.getX() + logoW + 5.0f, (float) logoArea.getY() + 4.0f, 8.0f, 8.0f);
         g.setColour (colours::textDim);
         g.setFont (font (9.5f, true));
-        g.drawText ("ANALOG DRUM SYNTHESIZER", logoArea.withTrimmedTop (28), juce::Justification::topLeft);
+        // subtitle centred exactly under the logotype
+        const auto wordmark = p.getBounds();
+        g.drawText ("ANALOG DRUM SYNTHESIZER",
+                    juce::Rectangle<float> (wordmark.getX() - 20.0f, (float) logoArea.getY() + 28.0f,
+                                            wordmark.getWidth() + 40.0f, 12.0f),
+                    juce::Justification::centredTop);
     }
 
     // tempo readout
