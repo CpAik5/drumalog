@@ -1,0 +1,41 @@
+name: Build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            name: macOS
+          - os: windows-latest
+            name: Windows
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+
+      - name: Build
+        run: cmake --build build --config Release --target Drumalog_VST3 DrumalogRenderTest DrumalogHostTest --parallel 4
+
+      - name: Render test
+        run: ./build/DrumalogRenderTest_artefacts/Release/DrumalogRenderTest render-out
+        shell: bash
+
+      - name: VST3 host test
+        run: ./build/DrumalogHostTest_artefacts/Release/DrumalogHostTest build/Drumalog_artefacts/Release/VST3/Drumalog.vst3
+        shell: bash
+
+      - name: Upload VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: Drumalog-VST3-${{ matrix.name }}
+          path: build/Drumalog_artefacts/Release/VST3/
