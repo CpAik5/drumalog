@@ -326,6 +326,9 @@ void DrumalogEditor::showMainMenu()
     m.addSeparator();
     m.addItem (5, "Reset all sounds (Init kit)");
     m.addSeparator();
+    m.addItem (7, "Multi-out: each sound to its own output");
+    m.addItem (8, "Multi-out: all sounds to Main");
+    m.addSeparator();
     m.addItem (6, "About Drumalog");
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&menuButton), [this] (int r)
     {
@@ -334,6 +337,8 @@ void DrumalogEditor::showMainMenu()
         else if (r == 3) loadFactoryPatterns (proc.bank);
         else if (r == 4) for (int p = 0; p < kNumPatterns; ++p) proc.bank[p].clear();
         else if (r == 5) proc.loadKit (0);
+        else if (r == 7) proc.routeAllOutputs (true);
+        else if (r == 8) proc.routeAllOutputs (false);
         else if (r == 6)
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::NoIcon, "Drumalog 1.0",
                 "Analog-modelled drum synthesizer & step sequencer.\n12 synthesized voices, 16 patterns, "

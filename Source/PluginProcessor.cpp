@@ -15,7 +15,7 @@ DrumalogProcessor::BusesProperties DrumalogProcessor::makeBuses()
         auto b = BusesProperties()
                      .withOutput ("Main", juce::AudioChannelSet::stereo(), true);
         for (int i = 1; i <= kNumAuxOuts; ++i)
-            b = b.withOutput ("Aux " + juce::String (i), juce::AudioChannelSet::stereo(), false);
+            b = b.withOutput (outputName (i), juce::AudioChannelSet::stereo(), false);
         return b;
     }
 }
@@ -356,6 +356,13 @@ void DrumalogProcessor::timerCallback()
         int expected = req;
         midiPatternRequest.compare_exchange_strong (expected, -1);
     }
+}
+
+void DrumalogProcessor::routeAllOutputs (bool separate)
+{
+    for (int v = 0; v < kNumVoices; ++v)
+        if (auto* p = state.getParameter (vpid (v, ids::out)))
+            p->setValueNotifyingHost (p->convertTo0to1 (separate ? (float) (v + 1) : 0.0f));
 }
 
 void DrumalogProcessor::loadKit (int index)

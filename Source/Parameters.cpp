@@ -76,7 +76,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
         addF (ids::sendD, "Delay Send",  { 0.0f, 1.0f, 0.001f }, 0.0f, pct);
         addF (ids::sendR, "Reverb Send", { 0.0f, 1.0f, 0.001f }, 0.0f, pct);
         group->addChild (std::make_unique<AudioParameterChoice> (ParameterID { vpid (v, ids::choke), 1 }, n + "Choke", StringArray { "Off", "A", "B", "C" }, d.choke));
-        group->addChild (std::make_unique<AudioParameterChoice> (ParameterID { vpid (v, ids::out), 1 }, n + "Output", StringArray { "Main", "Aux 1", "Aux 2", "Aux 3", "Aux 4" }, 0));
+        group->addChild (std::make_unique<AudioParameterChoice> (ParameterID { vpid (v, ids::out), 1 }, n + "Output", outputNames(), 0));
         group->addChild (std::make_unique<AudioParameterBool> (ParameterID { vpid (v, ids::mute), 1 }, n + "Mute", false));
         group->addChild (std::make_unique<AudioParameterBool> (ParameterID { vpid (v, ids::solo), 1 }, n + "Solo", false));
         layout.add (std::move (group));
@@ -122,5 +122,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     master->addChild (std::make_unique<AudioParameterBool> (ParameterID { ids::fill, 1 }, "Fill", false));
     layout.add (std::move (master));
     return layout;
+}
+juce::String outputName (int index)
+{
+    if (index <= 0) return "Main";
+    return juce::String (voiceInfo (juce::jlimit (0, kNumVoices - 1, index - 1)).name) + " Out";
+}
+
+juce::StringArray outputNames()
+{
+    juce::StringArray names;
+    for (int i = 0; i <= kNumAuxOuts; ++i) names.add (outputName (i));
+    return names;
 }
 } // namespace dl

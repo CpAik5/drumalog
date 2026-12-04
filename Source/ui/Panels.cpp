@@ -291,7 +291,7 @@ void VoiceEditor::resized()
     titleArea = top.removeFromLeft (170);
     top.removeFromLeft (8);
     model.setBounds (top.removeFromLeft (120));
-    output.setBounds (top.removeFromRight (84));
+    output.setBounds (top.removeFromRight (124));
     top.removeFromRight (40);
     choke.setBounds (top.removeFromRight (62));
 

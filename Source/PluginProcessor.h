@@ -51,6 +51,7 @@ public:
 
     void previewVoice (int voice, float velocity = 0.85f) noexcept;
     void loadKit (int index);
+    void routeAllOutputs (bool separate);   // true: each voice to its own output
     juce::ValueTree buildPresetTree();
     void restoreFromTree (const juce::ValueTree&);
 

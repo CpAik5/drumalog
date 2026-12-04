@@ -7,7 +7,7 @@ namespace dl
 constexpr int kNumVoices   = 12;
 constexpr int kMaxSteps    = 64;
 constexpr int kNumPatterns = 16;
-constexpr int kNumAuxOuts  = 4;
+constexpr int kNumAuxOuts  = 12;  // one dedicated stereo output per voice
 
 enum VoiceIndex { Kick, Snare, Clap, Rim, ClosedHat, OpenHat, Shaker, TomLo, TomMid, TomHi, Bell, Perc };
 
@@ -33,6 +33,8 @@ struct VoiceInfo
 };
 
 const VoiceInfo& voiceInfo (int voice);
+juce::String outputName (int index);   // 0 = "Main", 1..kNumAuxOuts = "<Voice> Out"
+juce::StringArray outputNames();
 
 // Parameter ID helpers ---------------------------------------------------------
 juce::String vpid (int voice, const char* name);   // "v3_decay"

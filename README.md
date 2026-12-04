@@ -34,7 +34,7 @@ punchy transients and warm analog saturation.
 | **Perc** | Zap, FM, Acid | Psychedelic percussion: laser zaps, 2-operator FM, and a saw "acid" blip through a resonant envelope filter |
 
 **Per-voice controls:** Tune (±24 st), Decay, Tone, Snap/Click, two character controls, Drive, Model, Level, Pan,
-Delay send, Reverb send, Choke group (A/B/C), Output routing (Main or Aux 1-4), Mute and Solo.
+Delay send, Reverb send, Choke group (A/B/C), Output routing (Main or the voice's own output), Mute and Solo.
 
 **Analog Drift** adds tiny per-hit variations of pitch and decay, as component tolerances do in hardware.
 Each voice also declicks its own retriggers, so fast rolls don't click.
@@ -62,7 +62,10 @@ Each voice also declicks its own retriggers, so fast rolls don't click.
 ### Workflow
 - **8 factory kits:** Drumalog Init, Dub Techno, Acid Techno, Psytrance, Goa, 808 Classic, 909 Punch, Hard & Driven.
 - **Presets:** save and load `.drumalog` files that hold the full kit and all 16 patterns.
-- **Multi-output:** 5 stereo buses, so you can send any voice to Aux 1-4 for separate processing in your DAW.
+- **Multi-output:** 13 stereo outputs, Main plus one dedicated output per sound (`Kick Out`, `Snare Out`, ...),
+  so every drum can get its own mixer channel in your DAW. Use **MENU → Multi-out: each sound to its own output**,
+  or pick the output per sound with the **OUT** box. Sounds on their own output are dry: they skip the master bus
+  (tape, glue, filter, clipper) but still feed the delay and reverb sends, which stay on Main.
 - **Resizable UI** from 60 % to 200 %, and everything is automatable.
 
 ---
@@ -131,7 +134,7 @@ cmake --build build --config Release --target DrumalogRenderTest DrumalogHostTes
   It checks for NaN/Inf, silence and overs, measures CPU against real time, round-trips the state,
   and renders the UI to `ui.png`.
 - **HostTest** loads the built `.vst3` through JUCE's VST3 hosting layer, the way a DAW does. It tests
-  3 sample rates, block sizes from 1 to 4096, multi-out layouts, transport jumps, random sweeps of every
+  3 sample rates, block sizes from 1 to 4096, multi-out layouts and per-voice output routing, transport jumps, random sweeps of every
   parameter, state restore, and opening and closing the editor.
 
 ---
