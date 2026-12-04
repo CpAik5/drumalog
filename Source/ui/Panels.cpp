@@ -54,11 +54,11 @@ void Knob::paint (juce::Graphics& g)
 // ============================================================================
 void DragBox::paint (juce::Graphics& g)
 {
-    auto r = getLocalBounds().toFloat().reduced (0.5f);
+    auto r = getLocalBounds().toFloat().reduced (metrics::lineW * 0.5f);
     g.setColour (raised);
-    g.fillRoundedRectangle (r, 3.0f);
-    g.setColour (isMouseOver() ? textFaint : line);
-    g.drawRoundedRectangle (r, 3.0f, 1.0f);
+    g.fillRoundedRectangle (r, metrics::radius);
+    g.setColour (isMouseOver() ? textDim : line);
+    g.drawRoundedRectangle (r, metrics::radius, metrics::lineW);
     g.setColour (dim ? textDim : text);
     g.setFont (font (std::min (13.0f, getHeight() * 0.55f), true));
     g.drawFittedText (getText ? getText() : juce::String(), getLocalBounds(), juce::Justification::centred, 1);
@@ -114,11 +114,11 @@ void TrackHeader::paint (juce::Graphics& g)
     r.removeFromRight (50.0f);
     auto nameR = r.reduced (0.0f, 0.0f);
     g.setColour (selected ? raised : panel);
-    g.fillRoundedRectangle (nameR, 3.0f);
+    g.fillRoundedRectangle (nameR, metrics::radius);
     if (selected)
     {
         g.setColour (text.withAlpha (0.9f));
-        g.drawRoundedRectangle (nameR.reduced (0.5f), 3.0f, 1.0f);
+        g.drawRoundedRectangle (nameR.reduced (1.0f), metrics::radius, 2.0f);
     }
     // hit LED
     const auto led = juce::Rectangle<float> (nameR.getX() + 7.0f, nameR.getCentreY() - 3.0f, 6.0f, 6.0f);
@@ -312,7 +312,7 @@ void VoiceEditor::resized()
 void VoiceEditor::paint (juce::Graphics& g)
 {
     g.setColour (panel);
-    g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
+    g.fillRoundedRectangle (getLocalBounds().toFloat(), metrics::panelRadius);
     g.setColour (text);
     g.setFont (font (20.0f, true));
     g.drawText (juce::String (voiceInfo (voice).name).toUpperCase(), titleArea, juce::Justification::centredLeft);
@@ -410,7 +410,7 @@ void MasterPanel::resized()
 void MasterPanel::paint (juce::Graphics& g)
 {
     g.setColour (panel);
-    g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
+    g.fillRoundedRectangle (getLocalBounds().toFloat(), metrics::panelRadius);
     g.setColour (text);
     g.setFont (font (20.0f, true));
     g.drawText ("MASTER", getLocalBounds().reduced (16, 12).removeFromTop (28), juce::Justification::centredLeft);
@@ -463,14 +463,14 @@ void PatternSelector::paint (juce::Graphics& g)
         const bool sel = i == requested;
         const bool queued = sel && playing >= 0 && playing != requested;
         juce::Colour fill = raised, txt = hasContent (i) ? text.withAlpha (0.75f) : textFaint;
-        if (sel && ! queued) { fill = text; txt = raised; }
+        if (sel && ! queued) { fill = accent; txt = raised; }
         if (queued) { fill = blink ? accent : accentDim; txt = text; }
         g.setColour (fill);
-        g.fillRoundedRectangle (r, 3.0f);
+        g.fillRoundedRectangle (r, metrics::radius);
         if (i == playing && ! sel)
         {
             g.setColour (text);
-            g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, 1.2f);
+            g.drawRoundedRectangle (r.reduced (1.0f), metrics::radius, 2.0f);
         }
         g.setColour (txt);
         g.drawText (juce::String (i + 1), r, juce::Justification::centred);
@@ -552,10 +552,10 @@ void Meter::paint (juce::Graphics& g)
     {
         auto bar = juce::Rectangle<float> (r.getX() + c * (bw + 3.0f), r.getY(), bw, r.getHeight());
         g.setColour (raised);
-        g.fillRoundedRectangle (bar, 1.5f);
+        g.fillRoundedRectangle (bar, 3.0f);
         auto fillR = bar.withTop (bar.getBottom() - bar.getHeight() * lv[c]);
-        g.setColour (lv[c] > 0.985f ? accent.darker (0.4f) : textDim);
-        g.fillRoundedRectangle (fillR, 1.5f);
+        g.setColour (lv[c] > 0.985f ? accent.darker (0.5f) : accent);
+        g.fillRoundedRectangle (fillR, 3.0f);
     }
 }
 } // namespace dl::ui

@@ -221,15 +221,23 @@ void DrumalogEditor::paintContent (juce::Graphics& g)
     g.fillAll (colours::bg);
 
     // logo
-    g.setColour (colours::text);
-    g.setFont (font (22.0f, true));
-    auto logo = logoArea;
-    g.drawText ("DRUMALOG", logo.removeFromTop (24), juce::Justification::centredLeft);
-    g.setColour (colours::textDim);
-    g.setFont (font (9.5f, true));
-    g.drawText ("ANALOG DRUM SYNTHESIZER", logo, juce::Justification::centredLeft);
-    g.setColour (colours::accent);
-    g.fillRect (logoArea.getX() + 128, logoArea.getY() + 8, 6, 6);
+    {
+        // heavy logotype: bold glyphs with an extra stroke for weight
+        const auto logoFont = font (27.0f, true).withExtraKerningFactor (0.02f);
+        juce::GlyphArrangement ga;
+        ga.addLineOfText (logoFont, "DRUMALOG", (float) logoArea.getX(), (float) logoArea.getY() + 23.0f);
+        juce::Path p;
+        ga.createPath (p);
+        g.setColour (colours::text);
+        g.fillPath (p);
+        g.strokePath (p, juce::PathStrokeType (0.9f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        const float logoW = p.getBounds().getRight() - (float) logoArea.getX();
+        g.setColour (colours::accent);
+        g.fillEllipse ((float) logoArea.getX() + logoW + 5.0f, (float) logoArea.getY() + 4.0f, 8.0f, 8.0f);
+        g.setColour (colours::textDim);
+        g.setFont (font (9.5f, true));
+        g.drawText ("ANALOG DRUM SYNTHESIZER", logoArea.withTrimmedTop (28), juce::Justification::topLeft);
+    }
 
     // tempo readout
     const bool host = proc.hostPlaying.load();

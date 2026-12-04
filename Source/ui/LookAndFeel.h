@@ -5,18 +5,26 @@ namespace dl::ui
 {
 namespace colours
 {
-    // warm light theme: beige / cream surfaces, warm grey ink, a touch of soft orange
-    const juce::Colour bg        { 0xffe8dfd0 };   // beige
-    const juce::Colour panel     { 0xfff1eadf };   // light cream
-    const juce::Colour raised    { 0xfffaf6ef };   // cream
-    const juce::Colour cell      { 0xffddd2c0 };   // empty step
-    const juce::Colour cellAlt   { 0xffd4c7b3 };   // empty step, alternate beat group
-    const juce::Colour line      { 0xffcbbda7 };
-    const juce::Colour text      { 0xff3d3833 };   // warm charcoal grey
-    const juce::Colour textDim   { 0xff857b70 };
-    const juce::Colour textFaint { 0xffb0a492 };
-    const juce::Colour accent    { 0xffe89a5f };   // soft orange, used sparingly
-    const juce::Colour accentDim { 0xfff3cfae };
+    // warm light theme: beige / cream surfaces, warm grey ink, soft orange highlights
+    const juce::Colour bg        { 0xffe4d5bd };   // beige
+    const juce::Colour panel     { 0xfff5ede0 };   // light cream
+    const juce::Colour raised    { 0xfffffaf1 };   // cream
+    const juce::Colour cell      { 0xffd3c1a5 };   // empty step
+    const juce::Colour cellAlt   { 0xffc7b394 };   // empty step, alternate beat group
+    const juce::Colour line      { 0xffad987a };
+    const juce::Colour text      { 0xff24201c };   // warm charcoal
+    const juce::Colour textDim   { 0xff6a5f52 };   // warm grey
+    const juce::Colour textFaint { 0xff9c8c77 };
+    const juce::Colour accent    { 0xffe5762a };   // orange
+    const juce::Colour accentDim { 0xfff5bf8f };   // light orange
+}
+
+namespace metrics
+{
+    constexpr float radius     = 7.0f;   // buttons, boxes, combos
+    constexpr float cellRadius = 6.0f;   // sequencer steps
+    constexpr float panelRadius = 14.0f;
+    constexpr float lineW      = 1.6f;
 }
 
 juce::Font font (float height, bool bold = false);

@@ -72,27 +72,27 @@ void StepGrid::paint (juce::Graphics& g)
             if (! inRange)
             {
                 g.setColour (panel);
-                g.fillRoundedRectangle (r, 2.5f);
+                g.fillRoundedRectangle (r, metrics::cellRadius);
                 continue;
             }
 
             juce::Colour base = ((col / 4) % 2 == 0) ? cell : cellAlt;
             if (hovered) base = base.darker (0.06f);
             g.setColour (base);
-            g.fillRoundedRectangle (r, 2.5f);
+            g.fillRoundedRectangle (r, metrics::cellRadius);
 
             if (vel > 0)
             {
                 const float level = (float) vel / 127.0f;
-                juce::Colour on = text.withAlpha (mode == EditMode::Velocity ? 0.22f + 0.66f * level : 0.5f);
+                juce::Colour on = mode == EditMode::Velocity ? cell.interpolatedWith (accent, 0.3f + 0.7f * level) : accent.withAlpha (0.6f);
 
                 if (mode == EditMode::Velocity)
                 {
                     g.setColour (on);
-                    g.fillRoundedRectangle (r, 2.5f);
+                    g.fillRoundedRectangle (r, metrics::cellRadius);
                     if (vel >= 120) // accent marker
                     {
-                        g.setColour (accent);
+                        g.setColour (text);
                         g.fillRect (r.getX() + 3.0f, r.getY() + 3.0f, r.getWidth() - 6.0f, 2.0f);
                     }
                     // attribute hints
@@ -111,24 +111,24 @@ void StepGrid::paint (juce::Graphics& g)
                     {
                         juce::Path t;
                         t.addTriangle (r.getRight(), r.getBottom() - 8.0f, r.getRight(), r.getBottom(), r.getRight() - 8.0f, r.getBottom());
-                        g.setColour (accent);
+                        g.setColour (text);
                         g.fillPath (t);
                     }
                 }
                 else if (mode == EditMode::Probability)
                 {
                     g.setColour (text.withAlpha (0.18f));
-                    g.fillRoundedRectangle (r, 2.5f);
+                    g.fillRoundedRectangle (r, metrics::cellRadius);
                     const float p = step::prob (s) / 100.0f;
                     g.setColour (text.withAlpha (0.9f));
-                    g.fillRoundedRectangle (r.withTop (r.getBottom() - r.getHeight() * p), 2.5f);
+                    g.fillRoundedRectangle (r.withTop (r.getBottom() - r.getHeight() * p), metrics::cellRadius);
                     g.setColour (p > 0.55f ? raised : text);
                     g.drawText (juce::String (step::prob (s)), r, juce::Justification::centred);
                 }
                 else if (mode == EditMode::Ratchet)
                 {
                     g.setColour (on);
-                    g.fillRoundedRectangle (r, 2.5f);
+                    g.fillRoundedRectangle (r, metrics::cellRadius);
                     const int n = step::ratchet (s);
                     const float bw = (r.getWidth() - 8.0f) / (float) n;
                     g.setColour (raised);
@@ -139,14 +139,14 @@ void StepGrid::paint (juce::Graphics& g)
                 {
                     const int c = step::cond (s);
                     g.setColour (c == 0 ? on : text);
-                    g.fillRoundedRectangle (r, 2.5f);
+                    g.fillRoundedRectangle (r, metrics::cellRadius);
                     g.setColour (raised);
                     g.drawFittedText (c == 0 ? juce::String ("-") : juce::String (step::conditionName (c)), r.toNearestInt(), juce::Justification::centred, 1);
                 }
                 else // Nudge
                 {
                     g.setColour (text.withAlpha (0.25f));
-                    g.fillRoundedRectangle (r, 2.5f);
+                    g.fillRoundedRectangle (r, metrics::cellRadius);
                     const float n = step::nudge (s) / 100.0f; // -0.5..0.5
                     const float cx = r.getCentreX() + n * r.getWidth();
                     g.setColour (text);
@@ -158,9 +158,9 @@ void StepGrid::paint (juce::Graphics& g)
 
             if (isPlayhead)
             {
-                g.setColour (vel > 0 ? accent : accentDim);
-                if (vel > 0) g.drawRoundedRectangle (r.reduced (0.5f), 2.5f, 2.0f);
-                else g.fillRoundedRectangle (r, 2.5f);
+                g.setColour (vel > 0 ? text : accentDim);
+                if (vel > 0) g.drawRoundedRectangle (r.reduced (0.5f), metrics::cellRadius, 2.6f);
+                else g.fillRoundedRectangle (r, metrics::cellRadius);
             }
         }
 
@@ -168,7 +168,7 @@ void StepGrid::paint (juce::Graphics& g)
         {
             auto first = cellBounds (row, 0);
             g.setColour (accent);
-            g.fillRect (0.0f, first.getY(), 1.5f, first.getHeight());
+            g.fillRoundedRectangle (0.0f, first.getY(), 3.0f, first.getHeight(), 1.5f);
         }
     }
 }

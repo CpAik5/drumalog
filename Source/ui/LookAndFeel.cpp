@@ -14,7 +14,7 @@ DrumalogLookAndFeel::DrumalogLookAndFeel()
     using namespace colours;
     setColour (juce::ResizableWindow::backgroundColourId, bg);
     setColour (juce::TextButton::buttonColourId, raised);
-    setColour (juce::TextButton::buttonOnColourId, text);
+    setColour (juce::TextButton::buttonOnColourId, accent);
     setColour (juce::TextButton::textColourOffId, textDim);
     setColour (juce::TextButton::textColourOnId, raised);
     setColour (juce::ComboBox::backgroundColourId, raised);
@@ -41,7 +41,7 @@ void DrumalogLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
     const float radius = std::min (bounds.getWidth(), bounds.getHeight()) * 0.5f;
     const auto c = bounds.getCentre();
     const float angle = startAngle + pos * (endAngle - startAngle);
-    const float stroke = std::max (2.0f, radius * 0.11f);
+    const float stroke = std::max (3.0f, radius * 0.16f);
     const bool bipolar = s.getProperties().getWithDefault ("bipolar", false);
     const bool hot = s.isMouseOverOrDragging();
 
@@ -62,7 +62,7 @@ void DrumalogLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
         juce::Path arc;
         arc.addCentredArc (c.x, c.y, radius - stroke * 0.5f, radius - stroke * 0.5f, 0.0f,
                            std::min (from, angle), std::max (from, angle), true);
-        g.setColour (hot ? accent.darker (0.15f) : accent);
+        g.setColour (hot ? accent.darker (0.2f) : accent);
         g.strokePath (arc, juce::PathStrokeType (stroke, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 
@@ -76,7 +76,7 @@ void DrumalogLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
     if (hot)
     {
         g.setColour (textFaint);
-        g.drawEllipse (c.x - radius * 0.72f, c.y - radius * 0.72f, radius * 1.44f, radius * 1.44f, 1.2f);
+        g.drawEllipse (c.x - radius * 0.72f, c.y - radius * 0.72f, radius * 1.44f, radius * 1.44f, metrics::lineW);
     }
 }
 
@@ -84,18 +84,18 @@ void DrumalogLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button&
                                                 bool highlighted, bool down)
 {
     using namespace colours;
-    auto r = b.getLocalBounds().toFloat().reduced (0.5f);
+    auto r = b.getLocalBounds().toFloat().reduced (metrics::lineW * 0.5f);
     const bool on = b.getToggleState();
     const bool accentOn = (bool) b.getProperties().getWithDefault ("accentOn", false);
-    juce::Colour fill = on ? (accentOn ? accent : text) : raised;
+    juce::Colour fill = on ? (accentOn ? text : accent) : raised;
     if (! on && highlighted) fill = cellAlt;
     if (down) fill = fill.darker (0.08f);
     g.setColour (fill);
-    g.fillRoundedRectangle (r, 3.0f);
+    g.fillRoundedRectangle (r, metrics::radius);
     if (! on)
     {
         g.setColour (highlighted ? textFaint : line);
-        g.drawRoundedRectangle (r, 3.0f, 1.0f);
+        g.drawRoundedRectangle (r, metrics::radius, metrics::lineW);
     }
 }
 
@@ -108,8 +108,7 @@ void DrumalogLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& b
 {
     using namespace colours;
     const bool on = b.getToggleState();
-    const bool customOn = (bool) b.getProperties().getWithDefault ("accentOn", false);
-    g.setColour (on ? (customOn ? text : raised) : (b.isEnabled() ? (b.isOver() ? text : textDim) : textFaint));
+    g.setColour (on ? raised : (b.isEnabled() ? (b.isOver() ? text : textDim) : textFaint));
     g.setFont (getTextButtonFont (b, b.getHeight()));
     g.drawFittedText (b.getButtonText(), b.getLocalBounds().reduced (2, 0), juce::Justification::centred, 1);
 }
@@ -117,11 +116,11 @@ void DrumalogLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& b
 void DrumalogLookAndFeel::drawComboBox (juce::Graphics& g, int w, int h, bool, int, int, int, int, juce::ComboBox& box)
 {
     using namespace colours;
-    auto r = juce::Rectangle<float> (0, 0, (float) w, (float) h).reduced (0.5f);
+    auto r = juce::Rectangle<float> (0, 0, (float) w, (float) h).reduced (metrics::lineW * 0.5f);
     g.setColour (raised);
-    g.fillRoundedRectangle (r, 3.0f);
-    g.setColour (box.isMouseOver (true) ? textFaint : line);
-    g.drawRoundedRectangle (r, 3.0f, 1.0f);
+    g.fillRoundedRectangle (r, metrics::radius);
+    g.setColour (box.isMouseOver (true) ? textDim : line);
+    g.drawRoundedRectangle (r, metrics::radius, metrics::lineW);
     juce::Path arrow;
     const float ax = (float) w - 12.0f, ay = (float) h * 0.5f;
     arrow.addTriangle (ax - 3.5f, ay - 1.5f, ax + 3.5f, ay - 1.5f, ax, ay + 2.5f);
@@ -159,7 +158,7 @@ void DrumalogLookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rect
     if (isHighlighted && isActive)
     {
         g.setColour (accentDim);
-        g.fillRoundedRectangle (r.toFloat(), 2.0f);
+        g.fillRoundedRectangle (r.toFloat(), 5.0f);
     }
     g.setColour (isActive ? colours::text : textFaint);
     g.setFont (getPopupMenuFont());

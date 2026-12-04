@@ -83,7 +83,7 @@ Each voice also declicks its own retriggers, so fast rolls don't click.
 | Reset a knob | Double-click it |
 
 In **VEL** mode, small markers show other step attributes: a dot means probability is below 100 %,
-ticks mean ratchets, and an orange corner means the step has a trig condition.
+ticks mean ratchets, and a dark corner means the step has a trig condition.
 
 ### MIDI map (channel-independent)
 
