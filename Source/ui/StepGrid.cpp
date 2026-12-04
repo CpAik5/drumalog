@@ -77,14 +77,14 @@ void StepGrid::paint (juce::Graphics& g)
             }
 
             juce::Colour base = ((col / 4) % 2 == 0) ? cell : cellAlt;
-            if (hovered) base = base.brighter (0.12f);
+            if (hovered) base = base.darker (0.06f);
             g.setColour (base);
             g.fillRoundedRectangle (r, 2.5f);
 
             if (vel > 0)
             {
                 const float level = (float) vel / 127.0f;
-                juce::Colour on = text.withAlpha (mode == EditMode::Velocity ? 0.28f + 0.72f * level : 0.55f);
+                juce::Colour on = text.withAlpha (mode == EditMode::Velocity ? 0.22f + 0.66f * level : 0.5f);
 
                 if (mode == EditMode::Velocity)
                 {
@@ -98,12 +98,12 @@ void StepGrid::paint (juce::Graphics& g)
                     // attribute hints
                     if (step::prob (s) < 100)
                     {
-                        g.setColour (bg.withAlpha (0.7f));
+                        g.setColour (raised.withAlpha (0.85f));
                         g.fillEllipse (r.getRight() - 7.0f, r.getY() + 3.0f, 4.0f, 4.0f);
                     }
                     if (step::ratchet (s) > 1)
                     {
-                        g.setColour (bg.withAlpha (0.75f));
+                        g.setColour (raised.withAlpha (0.85f));
                         for (int i = 0; i < step::ratchet (s); ++i)
                             g.fillRect (r.getX() + 4.0f + i * 4.0f, r.getBottom() - 6.0f, 2.0f, 3.0f);
                     }
@@ -122,7 +122,7 @@ void StepGrid::paint (juce::Graphics& g)
                     const float p = step::prob (s) / 100.0f;
                     g.setColour (text.withAlpha (0.9f));
                     g.fillRoundedRectangle (r.withTop (r.getBottom() - r.getHeight() * p), 2.5f);
-                    g.setColour (p > 0.55f ? bg : text);
+                    g.setColour (p > 0.55f ? raised : text);
                     g.drawText (juce::String (step::prob (s)), r, juce::Justification::centred);
                 }
                 else if (mode == EditMode::Ratchet)
@@ -131,7 +131,7 @@ void StepGrid::paint (juce::Graphics& g)
                     g.fillRoundedRectangle (r, 2.5f);
                     const int n = step::ratchet (s);
                     const float bw = (r.getWidth() - 8.0f) / (float) n;
-                    g.setColour (bg);
+                    g.setColour (raised);
                     for (int i = 0; i < n; ++i)
                         g.fillRect (r.getX() + 4.0f + i * bw + 1.0f, r.getY() + 5.0f, std::max (1.5f, bw - 2.0f), r.getHeight() - 10.0f);
                 }
@@ -140,7 +140,7 @@ void StepGrid::paint (juce::Graphics& g)
                     const int c = step::cond (s);
                     g.setColour (c == 0 ? on : text);
                     g.fillRoundedRectangle (r, 2.5f);
-                    g.setColour (bg);
+                    g.setColour (raised);
                     g.drawFittedText (c == 0 ? juce::String ("-") : juce::String (step::conditionName (c)), r.toNearestInt(), juce::Justification::centred, 1);
                 }
                 else // Nudge

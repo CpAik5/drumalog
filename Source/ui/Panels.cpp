@@ -113,7 +113,7 @@ void TrackHeader::paint (juce::Graphics& g)
     auto r = getLocalBounds().reduced (0, 2).toFloat();
     r.removeFromRight (50.0f);
     auto nameR = r.reduced (0.0f, 0.0f);
-    g.setColour (selected ? raised.brighter (0.08f) : panel);
+    g.setColour (selected ? raised : panel);
     g.fillRoundedRectangle (nameR, 3.0f);
     if (selected)
     {
@@ -126,7 +126,7 @@ void TrackHeader::paint (juce::Graphics& g)
     g.fillEllipse (led);
     if (flash > 0.01f)
     {
-        g.setColour (text.withAlpha (flash));
+        g.setColour (accent.withAlpha (flash));
         g.fillEllipse (led);
     }
     g.setColour (selected ? text : text.withAlpha (0.8f));
@@ -463,7 +463,7 @@ void PatternSelector::paint (juce::Graphics& g)
         const bool sel = i == requested;
         const bool queued = sel && playing >= 0 && playing != requested;
         juce::Colour fill = raised, txt = hasContent (i) ? text.withAlpha (0.75f) : textFaint;
-        if (sel && ! queued) { fill = text; txt = bg; }
+        if (sel && ! queued) { fill = text; txt = raised; }
         if (queued) { fill = blink ? accent : accentDim; txt = text; }
         g.setColour (fill);
         g.fillRoundedRectangle (r, 3.0f);
@@ -554,7 +554,7 @@ void Meter::paint (juce::Graphics& g)
         g.setColour (raised);
         g.fillRoundedRectangle (bar, 1.5f);
         auto fillR = bar.withTop (bar.getBottom() - bar.getHeight() * lv[c]);
-        g.setColour (lv[c] > 0.985f ? accent.brighter (0.5f) : text);
+        g.setColour (lv[c] > 0.985f ? accent.darker (0.4f) : textDim);
         g.fillRoundedRectangle (fillR, 1.5f);
     }
 }

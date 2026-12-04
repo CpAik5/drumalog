@@ -5,17 +5,18 @@ namespace dl::ui
 {
 namespace colours
 {
-    const juce::Colour bg        { 0xff000000 };
-    const juce::Colour panel     { 0xff0a0a0c };
-    const juce::Colour raised    { 0xff131316 };
-    const juce::Colour cell      { 0xff151518 };
-    const juce::Colour cellAlt   { 0xff1c1c20 };
-    const juce::Colour line      { 0xff222227 };
-    const juce::Colour text      { 0xffffffff };
-    const juce::Colour textDim   { 0xff8c8c94 };
-    const juce::Colour textFaint { 0xff4a4a52 };
-    const juce::Colour accent    { 0xff2a4bc4 };   // dark blue, used sparingly
-    const juce::Colour accentDim { 0xff14275e };
+    // warm light theme: beige / cream surfaces, warm grey ink, a touch of soft orange
+    const juce::Colour bg        { 0xffe8dfd0 };   // beige
+    const juce::Colour panel     { 0xfff1eadf };   // light cream
+    const juce::Colour raised    { 0xfffaf6ef };   // cream
+    const juce::Colour cell      { 0xffddd2c0 };   // empty step
+    const juce::Colour cellAlt   { 0xffd4c7b3 };   // empty step, alternate beat group
+    const juce::Colour line      { 0xffcbbda7 };
+    const juce::Colour text      { 0xff3d3833 };   // warm charcoal grey
+    const juce::Colour textDim   { 0xff857b70 };
+    const juce::Colour textFaint { 0xffb0a492 };
+    const juce::Colour accent    { 0xffe89a5f };   // soft orange, used sparingly
+    const juce::Colour accentDim { 0xfff3cfae };
 }
 
 juce::Font font (float height, bool bold = false);

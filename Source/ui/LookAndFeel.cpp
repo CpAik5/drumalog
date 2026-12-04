@@ -16,7 +16,7 @@ DrumalogLookAndFeel::DrumalogLookAndFeel()
     setColour (juce::TextButton::buttonColourId, raised);
     setColour (juce::TextButton::buttonOnColourId, text);
     setColour (juce::TextButton::textColourOffId, textDim);
-    setColour (juce::TextButton::textColourOnId, bg);
+    setColour (juce::TextButton::textColourOnId, raised);
     setColour (juce::ComboBox::backgroundColourId, raised);
     setColour (juce::ComboBox::textColourId, text);
     setColour (juce::ComboBox::outlineColourId, line);
@@ -62,7 +62,7 @@ void DrumalogLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
         juce::Path arc;
         arc.addCentredArc (c.x, c.y, radius - stroke * 0.5f, radius - stroke * 0.5f, 0.0f,
                            std::min (from, angle), std::max (from, angle), true);
-        g.setColour (hot ? text : text.withAlpha (0.85f));
+        g.setColour (hot ? accent.darker (0.15f) : accent);
         g.strokePath (arc, juce::PathStrokeType (stroke, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 
@@ -75,7 +75,7 @@ void DrumalogLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
 
     if (hot)
     {
-        g.setColour (accent);
+        g.setColour (textFaint);
         g.drawEllipse (c.x - radius * 0.72f, c.y - radius * 0.72f, radius * 1.44f, radius * 1.44f, 1.2f);
     }
 }
@@ -89,7 +89,7 @@ void DrumalogLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button&
     const bool accentOn = (bool) b.getProperties().getWithDefault ("accentOn", false);
     juce::Colour fill = on ? (accentOn ? accent : text) : raised;
     if (! on && highlighted) fill = cellAlt;
-    if (down) fill = fill.brighter (0.1f);
+    if (down) fill = fill.darker (0.08f);
     g.setColour (fill);
     g.fillRoundedRectangle (r, 3.0f);
     if (! on)
@@ -109,7 +109,7 @@ void DrumalogLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& b
     using namespace colours;
     const bool on = b.getToggleState();
     const bool customOn = (bool) b.getProperties().getWithDefault ("accentOn", false);
-    g.setColour (on ? (customOn ? text : bg) : (b.isEnabled() ? textDim.brighter (b.isOver() ? 0.6f : 0.0f) : textFaint));
+    g.setColour (on ? (customOn ? text : raised) : (b.isEnabled() ? (b.isOver() ? text : textDim) : textFaint));
     g.setFont (getTextButtonFont (b, b.getHeight()));
     g.drawFittedText (b.getButtonText(), b.getLocalBounds().reduced (2, 0), juce::Justification::centred, 1);
 }
