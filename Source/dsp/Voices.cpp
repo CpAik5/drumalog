@@ -31,7 +31,9 @@ namespace
 
 // ============================================================================
 // KICK  — sine core with exponential pitch sweep (808/909 style), click layer,
-// asymmetric saturation and tone low-pass. Models: Analog, Punch, Psy, Dub.
+// asymmetric saturation and tone low-pass. Models: Analog, Punch, Psy, Dub, Goa.
+// Psy and Goa add a "knock" stage (extra level and drive on the first ~20 ms)
+// for a harder transient; Goa also adds a faint descending "laser" sine.
 // ============================================================================
 void KickVoice::start (const VoiceParams& p, float vel, float decayScale)
 {
@@ -48,6 +50,11 @@ void KickVoice::start (const VoiceParams& p, float vel, float decayScale)
     subAmt = 0.0f;
     float toneHz = expMap (p.tone, 120.0f, 18000.0f);
     clickAmt = p.snap * (0.6f + 0.4f * vel);
+    float clickHz = 3200.0f, clickQ = 0.9f;
+    knockAmt = 0.0f;
+    laserAmt = 0.0f;
+    squaredSweep = (model == 2 || model == 4);
+    punchShape = (model == 1 || model == 2 || model == 4);
 
     switch (model)
     {
@@ -58,11 +65,26 @@ void KickVoice::start (const VoiceParams& p, float vel, float decayScale)
             clickT = 0.004f;
             break;
         case 2: // Psy: tight knock, fast sweep, hard body
-            holdT = std::min (decT * 0.18f, 0.06f);
+            holdT = std::min (decT * 0.2f, 0.065f);
             decT *= 0.55f;
             sweep *= 0.6f;
             drive = clampf (drive + 0.3f, 0.0f, 1.0f);
-            clickT = 0.003f;
+            clickT = 0.004f;
+            clickHz = 2200.0f; clickQ = 0.7f;   // lower, woodier "knock" click
+            knockAmt = 0.9f * (0.7f + 0.3f * vel);
+            clickAmt *= 1.4f;
+            break;
+        case 4: // Goa: psy punch plus a subtle laser zap on the attack
+            holdT = std::min (decT * 0.2f, 0.065f);
+            decT *= 0.55f;
+            sweep *= 0.75f;
+            drive = clampf (drive + 0.3f, 0.0f, 1.0f);
+            clickT = 0.004f;
+            clickHz = 2400.0f; clickQ = 0.7f;
+            knockAmt = 0.85f * (0.7f + 0.3f * vel);
+            clickAmt *= 1.3f;
+            laserAmt = 0.26f * (0.6f + 0.4f * vel);
+            laserTop = 2600.0f * tuneR;
             break;
         case 3: // Dub: soft attack, long round body, warm 2nd harmonic
             attT = 0.0025f;
@@ -78,11 +100,15 @@ void KickVoice::start (const VoiceParams& p, float vel, float decayScale)
     amp.setTime (decT, fs);   amp.trigger();
     pitch.setTime (sweep, fs); pitch.trigger();
     click.setTime (clickT, fs); click.trigger();
+    knock.setTime (0.12f, fs);       knock.trigger();
+    laserPitch.setTime (0.16f, fs);  laserPitch.trigger();
+    laserAmp.setTime (0.16f, fs);    laserAmp.trigger();
+    laserPhase = 0.0f;
     holdLeft   = (int) (holdT * fs);
     attackLen  = std::max (1, (int) (attT * fs));
     attackLeft = attackLen;
     toneLP.set (toneHz, fs);
-    clickBP.set (3200.0f * tuneR, 0.9f, fs);
+    clickBP.set (clickHz * tuneR, clickQ, fs);
     phase = 0.0f;
     gain = 0.95f;
 }
@@ -90,7 +116,7 @@ void KickVoice::start (const VoiceParams& p, float vel, float decayScale)
 float KickVoice::tick() noexcept
 {
     float pe = pitch.tick();
-    if (model == 2) pe *= pe; // faster initial drop for the psy "knock"
+    if (squaredSweep) pe *= pe; // faster initial drop for the psy "knock"
     const float f = f0 * (1.0f + pitchK * pe);
     phase = wrap (phase + f / fs);
 
@@ -100,14 +126,29 @@ float KickVoice::tick() noexcept
     float a;
     if (attackLeft > 0)      { a = 1.0f - (float) attackLeft / (float) attackLen; --attackLeft; }
     else if (holdLeft > 0)   { a = 1.0f; --holdLeft; }
-    else                     { a = amp.tick(); if (model == 1 || model == 2) a = punchCurve (a); }
+    else                     { a = amp.tick(); if (punchShape) a = punchCurve (a); }
 
     const float c = click.tick();
     clickBP.tick (noise.white());
     const float clickSig = c * (clickBP.bp * 1.2f + c * 0.7f);
 
     float x = o * a + clickAmt * clickSig;
-    x = driveStage (x, drive);
+    float drv = drive;
+    if (knockAmt > 0.0f)
+    {
+        // knock: push the first ~20 ms louder and harder into the saturator
+        const float kn = knock.tick();
+        x *= 1.0f + knockAmt * kn;
+        drv = clampf (drive + knockAmt * 0.6f * kn, 0.0f, 1.0f);
+    }
+    if (laserAmt > 0.0f)
+    {
+        // laser: a quiet sine falling from ~2.6 kHz to the kick pitch
+        const float lp = laserPitch.tick();
+        laserPhase = wrap (laserPhase + (f0 + (laserTop - f0) * lp * lp) / fs);
+        x += laserAmt * laserAmp.tick() * sinCycle (laserPhase);
+    }
+    x = driveStage (x, drv);
     x = toneLP.lp (x);
     return x * gain;
 }

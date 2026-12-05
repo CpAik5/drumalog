@@ -118,6 +118,44 @@ int main (int argc, char** argv)
         setParam (*proc, vpid (v, ids::model), (float) info.def.model);
     }
 
+    // ---- 1b. kit kicks: punch / sweep profile of every factory kit's kick --------
+    std::cout << "== Kit kicks (peak10 = loudest 10 ms window, body = 60-250 ms, freq by zero crossings) ==" << std::endl;
+    {
+        const auto kitNames = factoryKitNames();
+        for (int k = 0; k < kitNames.size(); ++k)
+        {
+            proc->loadKit (k);
+            setParam (*proc, ids::revReturn, 0.0f);
+            setParam (*proc, ids::dlyReturn, 0.0f);
+            auto buf = run (*proc, (int) kRate, [&] (juce::MidiBuffer& mb, int pos)
+            {
+                if (pos == 0) mb.addEvent (juce::MidiMessage::noteOn (10, 36, (juce::uint8) 120), 0);
+            });
+            const float* d = buf.getReadPointer (0);
+            auto rmsDb = [&] (double t0, double t1)
+            {
+                const int a0 = (int) (t0 * kRate), a1 = (int) (t1 * kRate);
+                double e = 0; for (int i = a0; i < a1; ++i) e += (double) d[i] * d[i];
+                return juce::Decibels::gainToDecibels ((float) std::sqrt (e / std::max (1, a1 - a0)), -120.0f);
+            };
+            auto freq = [&] (double t0, double t1)
+            {
+                const int a0 = (int) (t0 * kRate), a1 = (int) (t1 * kRate);
+                int z = 0; for (int i = a0 + 1; i < a1; ++i) if ((d[i - 1] < 0) != (d[i] < 0)) ++z;
+                return (int) (z * 0.5 * kRate / std::max (1, a1 - a0));
+            };
+            float best = -120.0f;
+            for (double t = 0; t < 0.1; t += 0.001) best = std::max (best, rmsDb (t, t + 0.01));
+            std::cout << "  " << kitNames[k].paddedRight (' ', 14)
+                      << " peak10 " << juce::String (best, 1).paddedLeft (' ', 6) << " dB"
+                      << "  0-60ms " << juce::String (rmsDb (0, 0.06), 1).paddedLeft (' ', 6)
+                      << "  body " << juce::String (rmsDb (0.06, 0.25), 1).paddedLeft (' ', 6)
+                      << "  freq 0-5/5-15/15-40/60-200ms: " << freq (0, 0.005) << "/" << freq (0.005, 0.015) << "/"
+                      << freq (0.015, 0.04) << "/" << freq (0.06, 0.2) << " Hz" << std::endl;
+            writeWav (outDir.getChildFile ("kitkick_" + kitNames[k].replaceCharacter (' ', '_') + ".wav"), buf);
+        }
+    }
+
     // ---- 2. kits x patterns with the internal sequencer -------------------------
     std::cout << "== Kits x patterns ==" << std::endl;
     const auto kits = factoryKitNames();

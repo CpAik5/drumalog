@@ -104,7 +104,9 @@ protected:
 private:
     int model = 0, holdLeft = 0, attackLeft = 0, attackLen = 1;
     float f0 = 50, pitchK = 0, phase = 0, drive = 0, clickAmt = 0, gain = 1, subAmt = 0;
-    ExpEnv amp, pitch, click;
+    float knockAmt = 0, laserAmt = 0, laserTop = 0, laserPhase = 0;
+    bool squaredSweep = false, punchShape = false;
+    ExpEnv amp, pitch, click, knock, laserPitch, laserAmp;
     OnePole toneLP, clickHP;
     SVF clickBP;
 };

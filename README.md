@@ -25,7 +25,7 @@ punchy transients and warm analog saturation.
 
 | Voice | Models | Synthesis |
 |---|---|---|
-| **Kick** | Analog, Punch, Psy, Dub | Sine core with an exponential pitch sweep, click layer, held "punch" envelope and asymmetric saturation |
+| **Kick** | Analog, Punch, Psy, Dub, Goa | Sine core with an exponential pitch sweep, click layer, held "punch" envelope and asymmetric saturation. Psy and Goa add a "knock" stage for a harder transient; Goa adds a faint descending laser zap |
 | **Snare** | Analog, Punch, Tight | Two tuned body oscillators with pitch bend, plus high-pass and band-pass "snappy" noise |
 | **Clap** | Analog, Big, Tight | Band-passed noise with a multi-burst envelope and a diffuse tail |
 | **Rim** | Analog, Wood, Metal | Damped resonator pair with clipping (808 rimshot), clave, and metal variants |
