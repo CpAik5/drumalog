@@ -1,5 +1,11 @@
 cmake_minimum_required(VERSION 3.22)
 
+# macOS: build universal binaries (Apple Silicon + Intel) so hosts running under
+# Rosetta (e.g. Ableton Live 10) can load the plugin too.
+if(APPLE AND NOT CMAKE_OSX_ARCHITECTURES)
+    set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "macOS architectures")
+endif()
+
 project(Drumalog VERSION 1.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -11,7 +17,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 option(DRUMALOG_BUILD_TESTS "Build the offline render / sanity test tool" ON)
-option(DRUMALOG_COPY_PLUGIN "Copy the VST3 to the user plugin folder after build" OFF)
+option(DRUMALOG_COPY_PLUGIN "Copy the VST3 / AU to the user plugin folders after build" OFF)
 
 # ---------------------------------------------------------------------------
 # JUCE
@@ -26,11 +32,17 @@ FetchContent_Declare(
     GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(JUCE)
 
+set(DRUMALOG_FORMATS VST3 Standalone)
+if(APPLE)
+    list(APPEND DRUMALOG_FORMATS AU)   # Audio Unit for Logic, GarageBand and Live 10
+endif()
+
 juce_add_plugin(Drumalog
     COMPANY_NAME                "Drumalog"
     PLUGIN_MANUFACTURER_CODE    Drml
     PLUGIN_CODE                 Drm1
-    FORMATS                     VST3 Standalone
+    FORMATS                     ${DRUMALOG_FORMATS}
+    AU_MAIN_TYPE                kAudioUnitType_MusicDevice
     PRODUCT_NAME                "Drumalog"
     IS_SYNTH                    TRUE
     NEEDS_MIDI_INPUT            TRUE

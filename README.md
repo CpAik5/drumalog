@@ -13,7 +13,9 @@ punchy transients and warm analog saturation.
   The code is native, has no garbage collection, and never allocates or locks on the audio thread.
 - **CPU:** the full engine (12 voices, sequencer, delay, reverb, compressor and saturation) uses **about 0.8 % of one core**
   on Apple Silicon at 48 kHz. That figure comes from `DrumalogRenderTest`.
-- **Formats:** VST3 (instrument, `Instrument|Drum`) and a Standalone app.
+- **Formats:** VST3 (instrument, `Instrument|Drum`), **Audio Unit** on macOS (for Logic, GarageBand and
+  Ableton Live 10, which has no VST3 support), and a Standalone app. macOS builds are universal
+  (Apple Silicon + Intel), so hosts running under Rosetta load it too.
 
 ---
 
@@ -111,16 +113,22 @@ GCC or Clang on Linux). CMake downloads JUCE 8.0.4 automatically.
 ```bash
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release --target Drumalog_VST3 Drumalog_Standalone
+# macOS only: Audio Unit
+cmake --build build --config Release --target Drumalog_AU
 ```
 
 To build against a local JUCE checkout instead, add `-DFETCHCONTENT_SOURCE_DIR_JUCE=/path/to/JUCE`.
 To install the plugin automatically after each build, add `-DDRUMALOG_COPY_PLUGIN=ON`.
 
-The plugin is written to `build/Drumalog_artefacts/Release/VST3/Drumalog.vst3`. Copy it to:
+The plugin is written to `build/Drumalog_artefacts/Release/VST3/Drumalog.vst3` (and `AU/Drumalog.component`
+on macOS). Copy the VST3 to:
 
 - **macOS:** `~/Library/Audio/Plug-Ins/VST3/`
 - **Windows:** `C:\Program Files\Common Files\VST3\`
 - **Linux:** `~/.vst3/`
+
+On macOS, copy the Audio Unit to `~/Library/Audio/Plug-Ins/Components/`. You can check it with
+`auval -v aumu Drm1 Drml`.
 
 ### Tests
 
