@@ -31,9 +31,11 @@ namespace
 
 // ============================================================================
 // KICK  — sine core with exponential pitch sweep (808/909 style), click layer,
-// asymmetric saturation and tone low-pass. Models: Analog, Punch, Psy, Dub, Goa.
+// asymmetric saturation and tone low-pass. Models: Analog, Punch, Psy, Dub, Goa, Techno.
 // Psy and Goa add a "knock" stage (extra level and drive on the first ~20 ms)
 // for a harder transient; Goa also adds a faint descending "laser" sine.
+// Techno sits between 808 and 909: round 808-style body and softer sweep, a
+// short 909-style hold and knock, warm second harmonic and a tamed top end.
 // ============================================================================
 void KickVoice::start (const VoiceParams& p, float vel, float decayScale)
 {
@@ -54,7 +56,7 @@ void KickVoice::start (const VoiceParams& p, float vel, float decayScale)
     knockAmt = 0.0f;
     laserAmt = 0.0f;
     squaredSweep = (model == 2 || model == 4);
-    punchShape = (model == 1 || model == 2 || model == 4);
+    punchShape = (model == 1 || model == 2 || model == 4 || model == 5);
 
     switch (model)
     {
@@ -63,6 +65,21 @@ void KickVoice::start (const VoiceParams& p, float vel, float decayScale)
             decT *= 0.8f;
             drive = clampf (drive + 0.2f, 0.0f, 1.0f);
             clickT = 0.004f;
+            clickHz = 2800.0f;
+            knockAmt = 0.4f * (0.7f + 0.3f * vel);
+            break;
+        case 5: // Techno: between 808 and 909 - round, warm, tight and full
+            attT = 0.0007f;                          // rounded onset, no hard edge
+            holdT = std::min (decT * 0.15f, 0.04f);  // short 909-style hold for weight
+            decT *= 0.7f;                            // tight tail
+            sweep *= 0.85f;                          // smooth 808-like drop
+            drive = clampf (drive + 0.15f, 0.0f, 1.0f);
+            subAmt = 0.06f;                          // warm 2nd harmonic
+            toneHz = std::min (toneHz, 7000.0f);     // tame the top for warmth
+            clickT = 0.005f;
+            clickHz = 1800.0f; clickQ = 0.6f;        // soft, rounded click
+            clickAmt *= 0.8f;
+            knockAmt = 0.45f * (0.7f + 0.3f * vel);
             break;
         case 2: // Psy: tight knock, fast sweep, hard body
             holdT = std::min (decT * 0.2f, 0.065f);

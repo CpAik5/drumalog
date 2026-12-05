@@ -25,7 +25,7 @@ punchy transients and warm analog saturation.
 
 | Voice | Models | Synthesis |
 |---|---|---|
-| **Kick** | Analog, Punch, Psy, Dub, Goa | Sine core with an exponential pitch sweep, click layer, held "punch" envelope and asymmetric saturation. Psy and Goa add a "knock" stage for a harder transient; Goa adds a faint descending laser zap |
+| **Kick** | Analog, Punch, Psy, Dub, Goa, Techno | Sine core with an exponential pitch sweep, click layer, held "punch" envelope and asymmetric saturation. Psy and Goa add a "knock" stage for a harder transient; Goa adds a faint descending laser zap. Techno sits between 808 and 909: round, warm and tight |
 | **Snare** | Analog, Punch, Tight | Two tuned body oscillators with pitch bend, plus high-pass and band-pass "snappy" noise |
 | **Clap** | Analog, Big, Tight | Band-passed noise with a multi-burst envelope and a diffuse tail |
 | **Rim** | Analog, Wood, Metal | Damped resonator pair with clipping (808 rimshot), clave, and metal variants |
@@ -62,7 +62,7 @@ Each voice also declicks its own retriggers, so fast rolls don't click.
 - Transparent output soft-clipper with a 0 dBFS ceiling.
 
 ### Workflow
-- **8 factory kits:** Drumalog Init, Dub Techno, Acid Techno, Psytrance, Goa, 808 Classic, 909 Punch, Hard & Driven.
+- **9 factory kits:** Drumalog Init, Dub Techno, Acid Techno, Psytrance, Goa, 808 Classic, 909 Punch, Hard & Driven, Modern Techno.
 - **Presets:** save and load `.drumalog` files that hold the full kit and all 16 patterns.
 - **Multi-output:** 13 stereo outputs, Main plus one dedicated output per sound (`Kick Out`, `Snare Out`, ...),
   so every drum can get its own mixer channel in your DAW. Use **MENU → Multi-out: each sound to its own output**,
