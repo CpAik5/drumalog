@@ -43,83 +43,69 @@ void KickVoice::start (const VoiceParams& p, float vel, float decayScale)
     const float tuneR = semitonesToRatio (p.tune);
     f0 = 48.0f * tuneR;
 
-    float decT  = expMap (p.decay, 0.06f, 2.5f) * decayScale;
-    float depth = p.a * 48.0f * (0.85f + 0.15f * vel);   // semitones of sweep
-    float sweep = expMap (p.b, 0.004f, 0.25f);
-    float clickT = 0.006f;
-    float holdT = 0.0f, attT = 0.0004f;
-    drive = p.drive;
-    subAmt = 0.0f;
+    // Shared engine (KICK 3 style): the body is a sine whose pitch falls audibly
+    // from a start frequency to the fundamental (time constant tau, 3-80 ms),
+    // a very short pitch "tick" on top gives a tonal transient, plus a little
+    // band-passed noise. Amplitude: short hold, then a clean exponential decay.
+    float decT    = expMap (p.decay, 0.1f, 2.0f) * decayScale;   // body: seconds to -60 dB
+    float depthSt = p.a * 48.0f * (0.85f + 0.15f * vel);          // sweep depth, semitones
+    float tau     = expMap (p.b, 0.003f, 0.08f);                  // sweep time constant
+    float holdT = 0.0f, attT = 0.0004f, clickT = 0.004f;
+    float tickAmt = p.snap, noiseAmt = p.snap * 0.5f;
+    float clickHz = 3000.0f, clickQ = 0.8f;
     float toneHz = expMap (p.tone, 120.0f, 18000.0f);
-    clickAmt = p.snap * (0.6f + 0.4f * vel);
-    float clickHz = 3200.0f, clickQ = 0.9f;
-    knockAmt = 0.0f;
-    laserAmt = 0.0f;
-    squaredSweep = (model == 2 || model == 4);
-    punchShape = (model == 1 || model == 2 || model == 4 || model == 5);
+    drive = p.drive;
+    subAmt = 0.0f; knockAmt = 0.0f; laserAmt = 0.0f;
+    squaredSweep = false; punchShape = false;
 
     switch (model)
     {
-        case 1: // Punch (909-ish): held body, stronger click, more drive
-            holdT = std::min (decT * 0.12f, 0.045f);
-            decT *= 0.8f;
-            drive = clampf (drive + 0.2f, 0.0f, 1.0f);
-            clickT = 0.004f;
-            clickHz = 2800.0f;
-            knockAmt = 0.4f * (0.7f + 0.3f * vel);
+        case 0: // Analog (808): gentle drop, long round boom, soft attack
+            depthSt *= 0.55f; tau *= 1.6f; decT *= 1.5f;
+            tickAmt *= 0.35f; noiseAmt *= 0.3f; attT = 0.0006f;
             break;
-        case 5: // Techno: between 808 and 909 - round, warm, tight and full
-            attT = 0.0007f;                          // rounded onset, no hard edge
-            holdT = std::min (decT * 0.15f, 0.04f);  // short 909-style hold for weight
-            decT *= 0.7f;                            // tight tail
-            sweep *= 0.85f;                          // smooth 808-like drop
-            drive = clampf (drive + 0.15f, 0.0f, 1.0f);
-            subAmt = 0.06f;                          // warm 2nd harmonic
-            toneHz = std::min (toneHz, 7000.0f);     // tame the top for warmth
-            clickT = 0.005f;
-            clickHz = 1800.0f; clickQ = 0.6f;        // soft, rounded click
-            clickAmt *= 0.8f;
-            knockAmt = 0.45f * (0.7f + 0.3f * vel);
+        case 1: // Punch (909): short hold, clear sweep, tick and noise click, driven
+            holdT = 0.012f; drive += 0.15f; knockAmt = 0.3f; clickHz = 2800.0f;
             break;
-        case 2: // Psy: tight knock, fast sweep, hard body
-            holdT = std::min (decT * 0.2f, 0.065f);
-            decT *= 0.55f;
-            sweep *= 0.6f;
-            drive = clampf (drive + 0.3f, 0.0f, 1.0f);
-            clickT = 0.004f;
-            clickHz = 2200.0f; clickQ = 0.7f;   // lower, woodier "knock" click
-            knockAmt = 0.9f * (0.7f + 0.3f * vel);
-            clickAmt *= 1.4f;
+        case 2: // Psy: square-ish body that stops hard, fast knock
+            holdT = std::min (decT * 0.15f, 0.05f); decT *= 0.6f;
+            squaredSweep = true; punchShape = true;
+            drive += 0.3f; knockAmt = 0.8f; clickHz = 2200.0f; clickQ = 0.7f;
             break;
-        case 4: // Goa: psy punch plus a subtle laser zap on the attack
-            holdT = std::min (decT * 0.2f, 0.065f);
-            decT *= 0.55f;
-            sweep *= 0.75f;
-            drive = clampf (drive + 0.3f, 0.0f, 1.0f);
-            clickT = 0.004f;
-            clickHz = 2400.0f; clickQ = 0.7f;
-            knockAmt = 0.85f * (0.7f + 0.3f * vel);
-            clickAmt *= 1.3f;
+        case 3: // Dub: soft attack, slow shallow drop, long warm body
+            attT = 0.0025f; depthSt *= 0.5f; tau *= 2.0f; decT *= 1.6f;
+            toneHz *= 0.6f; subAmt = 0.12f; tickAmt *= 0.2f; noiseAmt *= 0.3f;
+            break;
+        case 4: // Goa: psy body plus a faint laser zap
+            holdT = std::min (decT * 0.15f, 0.05f); decT *= 0.65f; tau *= 1.2f;
+            squaredSweep = true; punchShape = true;
+            drive += 0.3f; knockAmt = 0.75f; clickHz = 2400.0f; clickQ = 0.7f;
             laserAmt = 0.26f * (0.6f + 0.4f * vel);
             laserTop = 2600.0f * tuneR;
             break;
-        case 3: // Dub: soft attack, long round body, warm 2nd harmonic
-            attT = 0.0025f;
-            decT *= 1.3f;
-            toneHz *= 0.6f;
-            subAmt = 0.12f;
-            clickAmt *= 0.5f;
+        case 5: // Techno: between 808 and 909 - round sweep, short hold, warm and tight
+            holdT = 0.01f; depthSt *= 0.9f; tau *= 1.2f; decT *= 0.9f;
+            subAmt = 0.06f; tickAmt *= 0.6f; noiseAmt *= 0.5f;
+            toneHz = std::min (toneHz, 7000.0f);
+            drive += 0.15f; knockAmt = 0.35f; clickHz = 1800.0f; clickQ = 0.6f; clickT = 0.005f;
             break;
-        default: break; // Analog (808-ish): pure exponential decay
+        default: break;
     }
 
-    pitchK = std::exp2 (depth / 12.0f) - 1.0f;
-    amp.setTime (decT, fs);   amp.trigger();
-    pitch.setTime (sweep, fs); pitch.trigger();
-    click.setTime (clickT, fs); click.trigger();
-    knock.setTime (0.12f, fs);       knock.trigger();
-    laserPitch.setTime (0.16f, fs);  laserPitch.trigger();
-    laserAmp.setTime (0.16f, fs);    laserAmp.trigger();
+    drive = clampf (drive, 0.0f, 1.0f);
+    const float velT = 0.6f + 0.4f * vel;
+    knockAmt *= 0.7f + 0.3f * vel;
+    clickAmt = noiseAmt * velT;
+    pitchK = std::exp2 (depthSt / 12.0f) - 1.0f;
+    tickK  = tickAmt * velT * (2200.0f / f0);   // tick starts up to ~2.2 kHz above the body
+
+    amp.setTime (decT, fs);              amp.trigger();
+    pitch.setTime (tau * 6.9f, fs);      pitch.trigger();
+    tickEnv.setTime (0.0007f * 6.9f, fs); tickEnv.trigger();
+    click.setTime (clickT, fs);          click.trigger();
+    knock.setTime (0.12f, fs);           knock.trigger();
+    laserPitch.setTime (0.16f, fs);      laserPitch.trigger();
+    laserAmp.setTime (0.16f, fs);        laserAmp.trigger();
     laserPhase = 0.0f;
     holdLeft   = (int) (holdT * fs);
     attackLen  = std::max (1, (int) (attT * fs));
@@ -133,8 +119,8 @@ void KickVoice::start (const VoiceParams& p, float vel, float decayScale)
 float KickVoice::tick() noexcept
 {
     float pe = pitch.tick();
-    if (squaredSweep) pe *= pe; // faster initial drop for the psy "knock"
-    const float f = f0 * (1.0f + pitchK * pe);
+    if (squaredSweep) pe *= pe;          // faster initial drop for the psy "knock"
+    const float f = std::min (f0 * (1.0f + pitchK * pe + tickK * tickEnv.tick()), 0.45f * fs);
     phase = wrap (phase + f / fs);
 
     float o = sinCycle (phase);
@@ -147,7 +133,7 @@ float KickVoice::tick() noexcept
 
     const float c = click.tick();
     clickBP.tick (noise.white());
-    const float clickSig = c * (clickBP.bp * 1.2f + c * 0.7f);
+    const float clickSig = c * (clickBP.bp * 1.5f + c * 0.4f);
 
     float x = o * a + clickAmt * clickSig;
     float drv = drive;
@@ -161,8 +147,8 @@ float KickVoice::tick() noexcept
     if (laserAmt > 0.0f)
     {
         // laser: a quiet sine falling from ~2.6 kHz to the kick pitch
-        const float lp = laserPitch.tick();
-        laserPhase = wrap (laserPhase + (f0 + (laserTop - f0) * lp * lp) / fs);
+        const float lpe = laserPitch.tick();
+        laserPhase = wrap (laserPhase + (f0 + (laserTop - f0) * lpe * lpe) / fs);
         x += laserAmt * laserAmp.tick() * sinCycle (laserPhase);
     }
     x = driveStage (x, drv);

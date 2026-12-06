@@ -40,8 +40,8 @@ void MasterBus::prepare (double sampleRate, int)
     fbHPL.set (140.0f, fs); fbHPR.set (140.0f, fs);
     reverb.setSampleRate (sampleRate);
     subL.highPass (22.0f, 0.707f, fs); subR = subL;
-    attCoef = std::exp (-1.0f / (0.008f * fs));
-    relCoef = std::exp (-1.0f / (0.150f * fs));
+    attCoef = std::exp (-1.0f / (0.015f * fs));   // lets the kick transient through
+    relCoef = std::exp (-1.0f / (0.300f * fs));   // holds the tail down: punch, not pump
     warmLPL.set (14000.0f, fs); warmLPR.set (14000.0f, fs);
     lastTone = lastSize = lastDamp = lastLow = -1.0f;
     reset();
@@ -96,7 +96,7 @@ void MasterBus::process (float* L, float* R, float* dl, float* dr, float* rl, fl
 
     // compressor settings
     const bool compOn = s.comp > 0.001f;
-    const float thresh = -4.0f - 22.0f * s.comp;
+    const float thresh = -4.0f - 16.0f * s.comp;
     const float ratio = 1.5f + 4.5f * s.comp;
     const float slope = 1.0f - 1.0f / ratio;
     const float makeup = -thresh * slope * 0.35f;

@@ -103,10 +103,10 @@ protected:
     bool finished() const noexcept override { return holdLeft <= 0 && amp.v < 1.0e-5f; }
 private:
     int model = 0, holdLeft = 0, attackLeft = 0, attackLen = 1;
-    float f0 = 50, pitchK = 0, phase = 0, drive = 0, clickAmt = 0, gain = 1, subAmt = 0;
+    float f0 = 50, pitchK = 0, tickK = 0, phase = 0, drive = 0, clickAmt = 0, gain = 1, subAmt = 0;
     float knockAmt = 0, laserAmt = 0, laserTop = 0, laserPhase = 0;
     bool squaredSweep = false, punchShape = false;
-    ExpEnv amp, pitch, click, knock, laserPitch, laserAmp;
+    ExpEnv amp, pitch, tickEnv, click, knock, laserPitch, laserAmp;
     OnePole toneLP, clickHP;
     SVF clickBP;
 };
