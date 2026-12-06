@@ -25,9 +25,9 @@ punchy transients and warm analog saturation.
 
 | Voice | Models | Synthesis |
 |---|---|---|
-| **Kick** | Analog, Punch, Psy, Dub, Goa, Techno | Sine core with an exponential pitch sweep, click layer, held "punch" envelope and asymmetric saturation. Psy and Goa add a "knock" stage for a harder transient; Goa adds a faint descending laser zap. Techno sits between 808 and 909: round, warm and tight |
-| **Snare** | Analog, Punch, Tight | Two tuned body oscillators with pitch bend, plus high-pass and band-pass "snappy" noise |
-| **Clap** | Analog, Big, Tight | Band-passed noise with a multi-burst envelope and a diffuse tail |
+| **Kick** | Analog, Punch, Psy, Dub, Goa, Techno, Hard, Plastic | Sine core with an exponential pitch sweep, click layer, held "punch" envelope and asymmetric saturation. Psy and Goa add a "knock" stage for a harder transient; Goa adds a faint descending laser zap. Techno sits between 808 and 909: round, warm and tight. Hard and Plastic follow modern analog drum machines: waveshaped oscillator (sine towards soft square), real hold, snap pulse and amp overdrive |
+| **Snare** | Analog, Punch, Tight, Fat | Two tuned body oscillators with pitch bend, plus high-pass and band-pass "snappy" noise. Fat: saturated body, deeper bend and resonant noise filters with a longer snappy tail |
+| **Clap** | Analog, Big, Tight, Fat | Band-passed noise with a multi-burst envelope and a diffuse tail. Fat: dense bursts through a resonant band-pass and a separately filtered reverb tail |
 | **Rim** | Analog, Wood, Metal | Damped resonator pair with clipping (808 rimshot), clave, and metal variants |
 | **Closed / Open Hat** | Metal, Noise, Ring | Six-square-oscillator metal bank (808 ratios) with noise through a band-pass / high-pass network; CH chokes OH |
 | **Shaker** | Shaker, Tamb, Cabasa | Swelling noise with granular "bead" texture and tambourine jingles |

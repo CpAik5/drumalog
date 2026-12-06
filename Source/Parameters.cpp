@@ -6,9 +6,9 @@ const VoiceInfo& voiceInfo (int voice)
 {
     //                 tune  dec   tone  snap  a     b     drive model level pan  choke
     static const std::array<VoiceInfo, kNumVoices> infos {{
-        { "Kick",       "KICK",  36, { "Analog", "Punch", "Psy", "Dub", "Goa", "Techno" }, "Tone",   "Click",  "Pitch",  "Sweep", {  0.0f, 0.55f, 0.75f, 0.35f, 0.55f, 0.35f, 0.25f, 0,  0.0f,  0.0f,  0 } },
-        { "Snare",      "SNARE", 38, { "Analog", "Punch", "Tight" },      "Tone",   "Snappy", "Body",   "Bend",  {  0.0f, 0.45f, 0.55f, 0.6f,  0.55f, 0.35f, 0.1f,  1, -3.0f,  0.0f,  0 } },
-        { "Clap",       "CLAP",  39, { "Analog", "Big", "Tight" },        "Bright", "Burst",  "Spread", "Tail",  {  0.0f, 0.4f,  0.45f, 0.6f,  0.5f,  0.55f, 0.05f, 0, -3.0f,  0.05f, 0 } },
+        { "Kick",       "KICK",  36, { "Analog", "Punch", "Psy", "Dub", "Goa", "Techno", "Hard", "Plastic" }, "Tone",   "Click",  "Pitch",  "Sweep", {  0.0f, 0.55f, 0.75f, 0.35f, 0.55f, 0.35f, 0.25f, 0,  0.0f,  0.0f,  0 } },
+        { "Snare",      "SNARE", 38, { "Analog", "Punch", "Tight", "Fat" }, "Tone",   "Snappy", "Body",   "Bend",  {  0.0f, 0.45f, 0.55f, 0.6f,  0.55f, 0.35f, 0.1f,  1, -3.0f,  0.0f,  0 } },
+        { "Clap",       "CLAP",  39, { "Analog", "Big", "Tight", "Fat" },  "Bright", "Burst",  "Spread", "Tail",  {  0.0f, 0.4f,  0.45f, 0.6f,  0.5f,  0.55f, 0.05f, 0, -3.0f,  0.05f, 0 } },
         { "Rim",        "RIM",   37, { "Analog", "Wood", "Metal" },       "Tone",   "Click",  "Overtone","Clip", {  0.0f, 0.35f, 0.35f, 0.4f,  0.55f, 0.35f, 0.0f,  0, -6.0f, -0.15f, 0 } },
         { "Closed Hat", "CH",    42, { "Metal", "Noise", "Ring" },        "Tone",   "Snap",   "Metal",  "Color", {  0.0f, 0.45f, 0.6f,  0.4f,  0.7f,  0.25f, 0.0f,  0, -6.0f,  0.1f,  1 } },
         { "Open Hat",   "OH",    46, { "Metal", "Noise", "Ring" },        "Tone",   "Snap",   "Metal",  "Color", {  0.0f, 0.5f,  0.6f,  0.3f,  0.7f,  0.25f, 0.0f,  0, -8.0f,  0.1f,  1 } },

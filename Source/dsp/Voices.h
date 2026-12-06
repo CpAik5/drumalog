@@ -105,8 +105,9 @@ private:
     int model = 0, holdLeft = 0, attackLeft = 0, attackLen = 1;
     float f0 = 50, pitchK = 0, tickK = 0, phase = 0, drive = 0, clickAmt = 0, gain = 1, subAmt = 0;
     float knockAmt = 0, laserAmt = 0, laserTop = 0, laserPhase = 0;
+    float waveK = 0, waveNorm = 1, pulseAmt = 0;   // waveshaped body + snap pulse (Hard / Plastic)
     bool squaredSweep = false, punchShape = false;
-    ExpEnv amp, pitch, tickEnv, click, knock, laserPitch, laserAmp;
+    ExpEnv amp, pitch, tickEnv, click, knock, laserPitch, laserAmp, pulse;
     OnePole toneLP, clickHP;
     SVF clickBP;
 };
@@ -122,6 +123,7 @@ private:
     float f1 = 180, f2 = 330, ph1 = 0, ph2 = 0, pitchK = 0, bodyAmt = 0.5f, noiseAmt = 0.5f, drive = 0, gain = 1;
     ExpEnv bodyEnv, noiseEnv, pitchEnv, snapEnv;
     SVF noiseHP, noiseBP;
+    OnePole noiseLP;
 };
 
 class ClapVoice : public DrumVoice
@@ -131,11 +133,11 @@ protected:
     float tick() noexcept override;
     bool finished() const noexcept override { return t > burstEnd && tail.v < 1.0e-5f; }
 private:
-    int t = 0, burstLen = 400, burstEnd = 1600, bursts = 4;
+    int model = 0, t = 0, burstLen = 400, burstEnd = 1600, bursts = 4;
     float burstCoef = 0.99f, burstE = 0.0f, bright = 0.5f, tailAmt = 0.6f, drive = 0, gain = 1, burstAmt = 1;
     ExpEnv tail;
-    SVF bp, hp;
-    OnePole brightLP;
+    SVF bp, hp, tailBP;
+    OnePole brightLP, tailLP;
 };
 
 class RimVoice : public DrumVoice

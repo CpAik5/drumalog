@@ -36,6 +36,10 @@ namespace
 // for a harder transient; Goa also adds a faint descending "laser" sine.
 // Techno sits between 808 and 909: round 808-style body and softer sweep, a
 // short 909-style hold and knock, warm second harmonic and a tamed top end.
+// Hard and Plastic follow modern analog drum machines: the oscillator is
+// waveshaped from sine towards a soft square (odd harmonics give the solid
+// "thud"), a flat hold precedes the decay, a sharp snap pulse marks the start
+// and the amp stage is overdriven.
 // ============================================================================
 void KickVoice::start (const VoiceParams& p, float vel, float decayScale)
 {
@@ -55,7 +59,7 @@ void KickVoice::start (const VoiceParams& p, float vel, float decayScale)
     float clickHz = 3000.0f, clickQ = 0.8f;
     float toneHz = expMap (p.tone, 120.0f, 18000.0f);
     drive = p.drive;
-    subAmt = 0.0f; knockAmt = 0.0f; laserAmt = 0.0f;
+    subAmt = 0.0f; knockAmt = 0.0f; laserAmt = 0.0f; waveK = 0.0f; pulseAmt = 0.0f;
     squaredSweep = false; punchShape = false;
 
     switch (model)
@@ -89,10 +93,24 @@ void KickVoice::start (const VoiceParams& p, float vel, float decayScale)
             toneHz = std::min (toneHz, 7000.0f);
             drive += 0.15f; knockAmt = 0.35f; clickHz = 1800.0f; clickQ = 0.6f; clickT = 0.005f;
             break;
+        case 6: // Hard: waveshaped body, real hold, snap pulse, overdriven amp
+            holdT = std::min (decT * 0.22f, 0.05f); tau *= 0.9f; decT *= 0.8f;
+            waveK = 3.2f; drive += 0.25f; knockAmt = 0.3f;
+            tickAmt *= 0.8f; noiseAmt *= 0.35f; pulseAmt = 0.55f * p.snap;
+            clickHz = 3500.0f;
+            punchShape = false;
+            break;
+        case 7: // Plastic: shorter, brighter and harder, quick sweep
+            holdT = 0.015f; depthSt *= 1.1f; tau *= 0.6f; decT *= 0.65f;
+            waveK = 4.5f; drive += 0.2f; knockAmt = 0.35f;
+            noiseAmt *= 0.6f; pulseAmt = 0.75f * p.snap;
+            clickHz = 4000.0f;
+            break;
         default: break;
     }
 
     drive = clampf (drive, 0.0f, 1.0f);
+    waveNorm = waveK > 0.0f ? 1.0f / fastTanh (waveK) : 1.0f;
     const float velT = 0.6f + 0.4f * vel;
     knockAmt *= 0.7f + 0.3f * vel;
     clickAmt = noiseAmt * velT;
@@ -106,6 +124,7 @@ void KickVoice::start (const VoiceParams& p, float vel, float decayScale)
     knock.setTime (0.12f, fs);           knock.trigger();
     laserPitch.setTime (0.16f, fs);      laserPitch.trigger();
     laserAmp.setTime (0.16f, fs);        laserAmp.trigger();
+    pulse.setTime (0.0012f * 6.9f, fs);  pulse.trigger();
     laserPhase = 0.0f;
     holdLeft   = (int) (holdT * fs);
     attackLen  = std::max (1, (int) (attT * fs));
@@ -124,6 +143,7 @@ float KickVoice::tick() noexcept
     phase = wrap (phase + f / fs);
 
     float o = sinCycle (phase);
+    if (waveK > 0.0f) o = fastTanh (waveK * o) * waveNorm;   // sine -> soft square
     if (subAmt > 0.0f) o += subAmt * sinCycle (phase * 2.0f);
 
     float a;
@@ -136,6 +156,7 @@ float KickVoice::tick() noexcept
     const float clickSig = c * (clickBP.bp * 1.5f + c * 0.4f);
 
     float x = o * a + clickAmt * clickSig;
+    if (pulseAmt > 0.0f) x += pulseAmt * pulse.tick();          // snap: a short unipolar pulse
     float drv = drive;
     if (knockAmt > 0.0f)
     {
@@ -174,12 +195,13 @@ void SnareVoice::start (const VoiceParams& p, float vel, float decayScale)
     {
         case 1: ratio = 1.6f; pitchT = 0.02f; noiseT *= 1.1f; break;            // Punch
         case 2: ratio = 1.5f; f1 *= 1.25f; bodyT *= 0.6f; noiseT *= 0.6f; pitchT = 0.012f; break; // Tight
+        case 3: ratio = 1.48f; pitchT = 0.018f; bodyT *= 1.15f; noiseT *= 1.35f; break;         // Fat
         default: break;
     }
     f2 = f1 * ratio;
     bodyAmt  = p.a * 1.1f;
     noiseAmt = p.snap * (0.8f + 0.4f * vel);
-    pitchK = std::exp2 ((p.b * 12.0f) / 12.0f) - 1.0f;
+    pitchK = std::exp2 ((p.b * (model == 3 ? 16.0f : 12.0f)) / 12.0f) - 1.0f;
     drive = p.drive;
 
     bodyEnv.setTime (bodyT, fs);   bodyEnv.trigger();
@@ -188,8 +210,18 @@ void SnareVoice::start (const VoiceParams& p, float vel, float decayScale)
     snapEnv.setTime (0.008f, fs);  snapEnv.trigger();
 
     const float nCut = expMap (p.tone, 700.0f, 9000.0f);
-    noiseHP.set (nCut, 0.7f, fs);
-    noiseBP.set (std::min (nCut * 1.6f, 14000.0f), 0.8f, fs);
+    if (model == 3)
+    {
+        // resonant noise filters: a ringing high-pass plus a peaky band around 4-6 kHz
+        noiseHP.set (nCut * 0.8f, 1.6f, fs);
+        noiseBP.set (std::min (nCut * 1.9f, 13000.0f), 2.4f, fs);
+        noiseLP.set (std::min (nCut * 3.0f, 16000.0f), fs);
+    }
+    else
+    {
+        noiseHP.set (nCut, 0.7f, fs);
+        noiseBP.set (std::min (nCut * 1.6f, 14000.0f), 0.8f, fs);
+    }
     ph1 = 0.0f; ph2 = 0.25f;
     gain = 0.85f;
 }
@@ -207,7 +239,14 @@ float SnareVoice::tick() noexcept
     noiseHP.tick (n);
     noiseBP.tick (n);
     const float ne = noiseEnv.tick() + snapEnv.tick() * 0.8f;
-    float nz = (noiseHP.hp * 0.55f + noiseBP.bp * 0.9f) * ne * noiseAmt;
+    float nz;
+    if (model == 3)
+    {
+        // Fat: thick saturated body, ringing noise with its own longer tail
+        body = fastTanh (1.8f * body) * 0.85f;
+        nz = noiseLP.lp (noiseHP.hp * 0.5f + noiseBP.bp * 0.75f) * ne * noiseAmt * 1.25f;
+    }
+    else nz = (noiseHP.hp * 0.55f + noiseBP.bp * 0.9f) * ne * noiseAmt;
 
     float x = body + nz;
     x = driveStage (x, drive);
@@ -223,10 +262,12 @@ void ClapVoice::start (const VoiceParams& p, float vel, float decayScale)
     const float tuneR = semitonesToRatio (p.tune);
     float interval = 0.010f;
     bursts = 4;
+    model = p.model;
     switch (p.model)
     {
         case 1: interval = 0.014f; bursts = 5; break;  // Big
         case 2: interval = 0.006f; bursts = 3; break;  // Tight
+        case 3: interval = 0.008f; bursts = 4; break;  // Fat: dense, resonant, separate verb tail
         default: break;
     }
     interval *= (0.5f + p.a);           // Spread
@@ -239,8 +280,10 @@ void ClapVoice::start (const VoiceParams& p, float vel, float decayScale)
     tail.setTime (expMap (p.decay, 0.08f, 1.5f) * decayScale, fs);
     tail.v = 0.0f;
     bright = p.tone;
-    bp.set (1100.0f * tuneR, 1.4f, fs);
+    bp.set ((model == 3 ? 1250.0f : 1100.0f) * tuneR, model == 3 ? 3.0f : 1.4f, fs);
     hp.set (2200.0f * tuneR, 0.7f, fs);
+    tailBP.set (950.0f * tuneR, 0.9f, fs);
+    tailLP.set (expMap (p.tone, 1800.0f, 9000.0f), fs);
     brightLP.set (expMap (p.tone, 2500.0f, 16000.0f), fs);
     drive = p.drive;
     t = 0;
@@ -252,7 +295,30 @@ float ClapVoice::tick() noexcept
     const float n = noise.white();
     bp.tick (n);
     hp.tick (n);
-    const float src = brightLP.lp (bp.bp * (1.0f - bright * 0.45f) + hp.hp * bright * 0.6f);
+    float src = brightLP.lp (bp.bp * (1.0f - bright * 0.45f) + hp.hp * bright * 0.6f);
+    if (model == 3)
+    {
+        // Fat: bursts through the resonant band-pass, the tail through its own softer filter
+        tailBP.tick (n);
+        const float te = tail.tick();
+        float eb = 0.0f;
+        if (t < burstEnd)
+        {
+            if (t % burstLen == 0)
+            {
+                burstE = 1.0f;
+                if (t == burstEnd - burstLen) tail.trigger (tailAmt);
+            }
+            else burstE *= burstCoef;
+            eb = burstE * burstAmt;
+        }
+        ++t;
+        const float bursty = src * 1.35f * eb;
+        const float verb = tailLP.lp (tailBP.bp * 1.6f) * te;
+        float x = fastTanh (1.4f * (bursty + verb)) * 0.8f;
+        x = driveStage (x, drive);
+        return x * gain;
+    }
 
     float e = 0.0f;
     if (t < burstEnd)
