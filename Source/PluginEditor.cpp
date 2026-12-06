@@ -1,4 +1,8 @@
 #include "PluginEditor.h"
+
+#ifndef JucePlugin_VersionString
+ #define JucePlugin_VersionString "1.3.0"   // builds that compile the sources directly (tests)
+#endif
 #include "Presets.h"
 
 using namespace dl;
@@ -234,6 +238,11 @@ void DrumalogEditor::paintContent (juce::Graphics& g)
         const float logoW = p.getBounds().getRight() - (float) logoArea.getX();
         g.setColour (colours::accent);
         g.fillEllipse ((float) logoArea.getX() + logoW + 5.0f, (float) logoArea.getY() + 4.0f, 8.0f, 8.0f);
+        const juce::String version ("v" JucePlugin_VersionString);
+        g.setColour (colours::textFaint);
+        g.setFont (font (9.0f, true));
+        g.drawText (version, juce::Rectangle<float> ((float) logoArea.getX() + logoW + 4.0f, (float) logoArea.getY() + 14.0f, 40.0f, 11.0f),
+                    juce::Justification::centredLeft);
         g.setColour (colours::textDim);
         g.setFont (font (9.5f, true));
         // subtitle centred exactly under the logotype
@@ -343,7 +352,7 @@ void DrumalogEditor::showMainMenu()
         else if (r == 7) proc.routeAllOutputs (true);
         else if (r == 8) proc.routeAllOutputs (false);
         else if (r == 6)
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::NoIcon, "Drumalog 1.0",
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::NoIcon, "Drumalog " + juce::String (JucePlugin_VersionString),
                 "Analog-modelled drum synthesizer & step sequencer.\n12 synthesized voices, 16 patterns, "
                 "per-step probability / ratchets / conditions / micro-timing,\ndub delay, reverb, glue compression and tape warmth.");
         grid.repaint(); patterns.repaint(); updatePageButtons();

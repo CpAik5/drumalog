@@ -25,7 +25,7 @@ punchy transients and warm analog saturation.
 
 | Voice | Models | Synthesis |
 |---|---|---|
-| **Kick** | Analog, Punch, Psy, Dub, Goa, Techno, Hard, Plastic | Sine core with an exponential pitch sweep, click layer, held "punch" envelope and asymmetric saturation. Psy and Goa add a "knock" stage for a harder transient; Goa adds a faint descending laser zap. Techno sits between 808 and 909: round, warm and tight. Hard and Plastic follow modern analog drum machines: waveshaped oscillator (sine towards soft square), real hold, snap pulse and amp overdrive |
+| **Kick** | 808, 909, Psy, Dub, Goa, Techno, Hard, Plastic | **808**: circuit model of the bridged-T bass drum (49.5 Hz resonator rung by the edges of a shaped 1 ms pulse, >1-octave frequency shift with higher Q for the first ~5 ms, retrigger pulse, junction "pitch sigh", passive tone low-pass), after Werner, Abel & Smith, DAFx-14. **909**: triangle VCO swept by a fast + slow exponential pitch envelope (TUNE = sweep time), diode/transistor-style waveshaper towards a sine, exponential VCA, pulse + low-passed-noise attack; Psy and Goa are built on this core (Goa adds a faint laser zap). Techno, Hard and Plastic are synthesized designs |
 | **Snare** | Analog, Punch, Tight, Fat | Two tuned body oscillators with pitch bend, plus high-pass and band-pass "snappy" noise. Fat: saturated body, deeper bend and resonant noise filters with a longer snappy tail |
 | **Clap** | Analog, Big, Tight, Fat | Band-passed noise with a multi-burst envelope and a diffuse tail. Fat: dense bursts through a resonant band-pass and a separately filtered reverb tail |
 | **Rim** | Analog, Wood, Metal | Damped resonator pair with clipping (808 rimshot), clave, and metal variants |

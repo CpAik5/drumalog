@@ -100,8 +100,27 @@ class KickVoice : public DrumVoice
 protected:
     void start (const VoiceParams&, float, float) override;
     float tick() noexcept override;
-    bool finished() const noexcept override { return holdLeft <= 0 && amp.v < 1.0e-5f; }
+    bool finished() const noexcept override
+    {
+        if (circuit == 808) return excLeft <= 0 && retrigLeft <= 0 && std::abs (resRe) + std::abs (resIm) < 1.0e-5f;
+        return holdLeft <= 0 && amp.v < 1.0e-5f;
+    }
 private:
+    // Circuit models: 808 = pulse-excited resonator (bridged-T), 909 = swept
+    // triangle VCO + waveshaper + click. 0 = generic synthesized kick engine.
+    int circuit = 0;
+    float tick808() noexcept;
+    void startGeneric (const VoiceParams&, float vel, float decayScale, float tuneR);
+    float tick909() noexcept;
+    // 808
+    float resRe = 0, resIm = 0, resR = 0.999f, resRAtt = 0.999f, fRes = 50, attShift = 1.1f, sighAmt = 0.0f;
+    float vTrig = 1, vLow = 0.3f, exPrev = 0, bleed = 0, retrigAmp = 0, outScale = 1;
+    int n808 = 0, pulseN = 48, attEndN = 240, retrigN = 260, retrigLen = 96;
+    int excLeft = 0, retrigLeft = 0;
+    // 909
+    float fBase = 50, fStart = 200, wFast = 0.55f, shaperK = 1.7f, shaperNorm = 1, triPhase = 0, pulse909 = 0, noise909 = 0;
+    ExpEnv sweepFast, sweepSlow, clickEnv909;
+    OnePole noiseLP909;
     int model = 0, holdLeft = 0, attackLeft = 0, attackLen = 1;
     float f0 = 50, pitchK = 0, tickK = 0, phase = 0, drive = 0, clickAmt = 0, gain = 1, subAmt = 0;
     float knockAmt = 0, laserAmt = 0, laserTop = 0, laserPhase = 0;

@@ -41,10 +41,195 @@ namespace
 // "thud"), a flat hold precedes the decay, a sharp snap pulse marks the start
 // and the amp stage is overdriven.
 // ============================================================================
+// ----------------------------------------------------------------------------
+// Circuit models
+//
+// 808: the bass drum is a bridged-T resonator held just below oscillation and
+// "pinged" by a short trigger pulse (plus a small, delayed retrigger pulse that
+// keeps it ringing). Decay = how close the resonator is to self-oscillation.
+// The pitch glides down a little at the start because the resonator's tuning
+// depends on the signal level. Tone = low-pass after the resonator; a little of
+// the excitation pulse bleeds through as the click.
+//
+// 909: a triangle VCO is swept by an envelope (instant attack, exponential
+// decay; TUNE sets its decay), modelled here with a fast and a slow slope from
+// ~280 Hz down to the base pitch. A diode/transistor waveshaper rounds the
+// triangle towards a sine with some odd harmonics. The VCA decays
+// exponentially; ATTACK adds a short pulse plus low-passed noise. Accent
+// deepens the pitch chirp and the level.
+// ----------------------------------------------------------------------------
+namespace
+{
+    inline float triangle (float ph) noexcept   // starts at 0 rising, like a reset VCO
+    {
+        return ph < 0.25f ? 4.0f * ph : (ph < 0.75f ? 2.0f - 4.0f * ph : 4.0f * ph - 4.0f);
+    }
+}
+
+float KickVoice::tick808() noexcept
+{
+    const float t = (float) n808;
+    // pulse shaper: jumps to vTrig, settles towards ~30 % during the 1 ms pulse;
+    // when the pulse ends it swings low (about one diode drop, independent of
+    // accent) and recovers smoothly to ground. The edges ring the resonator.
+    float ex;
+    if (n808 < pulseN) ex = vTrig * (0.3f + 0.7f * std::exp (-t / (0.25f * (float) pulseN)));
+    else               ex = -vLow * std::exp (-(t - (float) pulseN) / (1.2f * (float) pulseN));
+    float drive_in = ex - exPrev;          // band-pass network responds to the edges
+    exPrev = ex;
+
+    // retrigger pulse: re-excites the network as its tuning drops back after the attack
+    if (n808 >= retrigN && n808 < retrigN + retrigLen)
+    {
+        const float u = (float) (n808 - retrigN) / (float) retrigLen;
+        drive_in += retrigAmp * std::sin (3.14159265f * u) / (float) retrigLen;
+    }
+
+    // attack: for ~5 ms the centre frequency is more than an octave higher, with higher Q
+    float att = 0.0f;
+    if (n808 < pulseN) att = 1.0f;
+    else if (n808 < attEndN) { const float u = (t - (float) pulseN) / (float) (attEndN - pulseN); att = 1.0f - u * u * (3.0f - 2.0f * u); }
+
+    // pitch sigh: junction nonlinearity raises the frequency on deep negative swings
+    const float y0 = resIm * outScale;
+    const float sigh = sighAmt * std::log1p (std::exp (std::min (12.0f * (-y0 - 0.2f), 30.0f))) / 12.0f;
+
+    const float f = fRes * (1.0f + attShift * att) * (1.0f + sigh);
+    const float w = 6.28318531f * f / fs;
+    const float r = resR + (resRAtt - resR) * att;
+    const float c = r * std::cos (w), sn = r * std::sin (w);
+    const float re = resRe * c - resIm * sn + drive_in;
+    const float im = resRe * sn + resIm * c;
+    resRe = re; resIm = im;
+    ++n808;
+    if (n808 > retrigN + retrigLen) { excLeft = 0; retrigLeft = 0; }
+
+    float y = resIm + bleed * ex;               // a little of the pulse leaks through (the click)
+    y = toneLP.lp (y);                          // passive tone low-pass
+    y = fastTanh (1.1f * y) * 0.97f;
+    y = driveStage (y, drive);
+    return y * gain;
+}
+
+float KickVoice::tick909() noexcept
+{
+    const float e = wFast * sweepFast.tick() + (1.0f - wFast) * sweepSlow.tick();
+    const float f = std::min (fBase + (fStart - fBase) * e, 0.45f * fs);
+    triPhase = wrap (triPhase + f / fs);
+    float o = fastTanh (shaperK * triangle (triPhase)) * shaperNorm;   // waveshaper
+    if (subAmt > 0.0f) o += subAmt * sinCycle (triPhase * 2.0f);
+
+    float a;
+    if (attackLeft > 0)    { a = 1.0f - (float) attackLeft / (float) attackLen; --attackLeft; }
+    else if (holdLeft > 0) { a = 1.0f; --holdLeft; }
+    else                   { a = amp.tick(); if (punchShape) a = punchCurve (a); }
+
+    // ATTACK: short pulse + low-passed noise burst
+    const float ce = clickEnv909.tick();
+    const float clk = pulse909 * pulse.tick() + noise909 * ce * noiseLP909.lp (noise.white());
+
+    float x = o * a + clk;
+    float drv = drive;
+    if (knockAmt > 0.0f)
+    {
+        const float kn = knock.tick();
+        x *= 1.0f + knockAmt * kn;
+        drv = clampf (drive + knockAmt * 0.6f * kn, 0.0f, 1.0f);
+    }
+    if (laserAmt > 0.0f)
+    {
+        const float lpe = laserPitch.tick();
+        laserPhase = wrap (laserPhase + (fBase + (laserTop - fBase) * lpe * lpe) / fs);
+        x += laserAmt * laserAmp.tick() * sinCycle (laserPhase);
+    }
+    x = driveStage (x, drv);
+    x = toneLP.lp (x);
+    return x * gain;
+}
+
 void KickVoice::start (const VoiceParams& p, float vel, float decayScale)
 {
     model = p.model;
     const float tuneR = semitonesToRatio (p.tune);
+    circuit = 0;
+
+    if (model == 0) // ---------------------------------------------------- 808
+    {
+        circuit = 808;
+        fRes = 49.5f * tuneR;                                   // bridged-T centre frequency
+        const float t60 = expMap (p.decay, 0.15f, 3.0f) * decayScale;
+        resR    = std::exp (-6.9077553f / (t60 * fs));
+        resRAtt = std::exp (-6.9077553f / (std::max (t60, 0.3f) * 2.0f * fs));   // higher Q during the attack
+        attShift = 0.6f + 1.2f * p.a;                           // PITCH: attack shift (stock ~ +1.1 octave)
+        sighAmt  = 0.3f + 1.2f * p.b;                           // SWEEP: amount of pitch sigh
+        pulseN   = std::max (4, (int) (0.001f * fs));          // 1 ms trigger pulse
+        attEndN  = pulseN + (int) (0.0045f * fs);               // attack shift ends ~5.5 ms in
+        retrigN  = (int) (0.0045f * fs);
+        retrigLen = std::max (4, (int) (0.002f * fs));
+        vTrig = 0.55f + 0.45f * vel;                            // accent raises the rising edge
+        vLow  = 0.18f;                                          // falling edge: fixed diode drop
+        retrigAmp = 0.0f;
+        exPrev = 0.0f; n808 = 0; excLeft = 1; retrigLeft = 1;
+        resRe = resIm = 0.0f;
+        outScale = 2.4f;                                        // resonator level at the sigh nonlinearity
+        bleed = p.snap * 0.35f;
+        toneLP.set (expMap (p.tone, 250.0f, 9000.0f), fs);
+        drive = p.drive;
+        gain = 1.0f;
+        return;
+    }
+
+    if (model == 1 || model == 2 || model == 4) // ------------- 909 (Psy and Goa use the 909 core)
+    {
+        circuit = 909;
+        fBase = 52.0f * tuneR;
+        fStart = expMap (p.a, fBase * 1.5f, 420.0f * tuneR) * (0.85f + 0.15f * vel);   // accent deepens the chirp
+        wFast = 0.55f;
+        float slowT = expMap (p.b, 0.012f, 0.12f);     // TUNE: decay of the pitch envelope
+        float decT  = expMap (p.decay, 0.2f, 1.4f) * decayScale;
+        shaperK = 1.7f + p.drive * 1.5f;               // overloading the shaper adds punch
+        drive = p.drive * 0.6f;
+        knockAmt = 0.0f; laserAmt = 0.0f; subAmt = 0.0f; punchShape = false;
+        float holdT = 0.0f;
+        if (model == 2) // Psy: short, square-ish, hard knock
+        {
+            slowT *= 0.6f; decT *= 0.45f; holdT = std::min (decT * 0.25f, 0.05f);
+            punchShape = true; knockAmt = 0.6f * (0.7f + 0.3f * vel);
+        }
+        else if (model == 4) // Goa: classic 909 body, a touch shorter, plus a faint laser zap
+        {
+            decT *= 0.7f; knockAmt = 0.3f * (0.7f + 0.3f * vel);
+            laserAmt = 0.24f * (0.6f + 0.4f * vel);
+            laserTop = 2600.0f * tuneR;
+        }
+        shaperNorm = 1.0f / fastTanh (shaperK);
+        sweepFast.setTime (0.004f * 6.9f, fs); sweepFast.trigger();
+        sweepSlow.setTime (slowT * 6.9f, fs);  sweepSlow.trigger();
+        amp.setTime (decT, fs);                amp.trigger();
+        knock.setTime (0.12f, fs);             knock.trigger();
+        laserPitch.setTime (0.16f, fs);        laserPitch.trigger();
+        laserAmp.setTime (0.16f, fs);          laserAmp.trigger();
+        laserPhase = 0.0f;
+        pulse.setTime (0.0006f * 6.9f, fs);    pulse.trigger();
+        clickEnv909.setTime (0.006f * 6.9f, fs); clickEnv909.trigger();
+        noiseLP909.set (5000.0f, fs);
+        const float att = p.snap * (0.6f + 0.4f * vel);
+        pulse909 = att * 0.9f;
+        noise909 = att * 0.5f;
+        holdLeft = (int) (holdT * fs);
+        attackLen = std::max (1, (int) (0.0003f * fs));
+        attackLeft = attackLen;
+        toneLP.set (expMap (p.tone, 200.0f, 16000.0f), fs);
+        triPhase = 0.0f;
+        gain = 0.95f;
+        return;
+    }
+
+    startGeneric (p, vel, decayScale, tuneR);
+}
+
+void KickVoice::startGeneric (const VoiceParams& p, float vel, float decayScale, float tuneR)
+{
     f0 = 48.0f * tuneR;
 
     // Shared engine (KICK 3 style): the body is a sine whose pitch falls audibly
@@ -137,6 +322,8 @@ void KickVoice::start (const VoiceParams& p, float vel, float decayScale)
 
 float KickVoice::tick() noexcept
 {
+    if (circuit == 808) return tick808();
+    if (circuit == 909) return tick909();
     float pe = pitch.tick();
     if (squaredSweep) pe *= pe;          // faster initial drop for the psy "knock"
     const float f = std::min (f0 * (1.0f + pitchK * pe + tickK * tickEnv.tick()), 0.45f * fs);
