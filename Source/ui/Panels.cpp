@@ -59,9 +59,10 @@ void DragBox::paint (juce::Graphics& g)
     g.fillRoundedRectangle (r, metrics::radius);
     g.setColour (isMouseOver() ? textDim : line);
     g.drawRoundedRectangle (r, metrics::radius, metrics::lineW);
-    g.setColour (dim ? textDim : text);
+    const juce::String t = getText ? getText() : juce::String();   // may update `dim`
+    g.setColour (dim ? textFaint : text);
     g.setFont (font (std::min (13.0f, getHeight() * 0.55f), true));
-    g.drawFittedText (getText ? getText() : juce::String(), getLocalBounds(), juce::Justification::centred, 1);
+    g.drawFittedText (t, getLocalBounds().reduced (2, 0), juce::Justification::centred, 1);
 }
 
 void DragBox::mouseDown (const juce::MouseEvent& e) { lastY = e.position.y; moved = false; }
@@ -163,6 +164,45 @@ TrackTail::TrackTail (DrumalogProcessor& p, int v, Clipboard& c) : proc (p), voi
     menu.onClick = [this] { showMenu(); };
     menu.setTooltip ("Track tools: Euclidean, randomise, shift, copy/paste...");
     addAndMakeVisible (menu);
+
+    rate.getText = [this]
+    {
+        const int r = proc.bank.rate (getPattern ? getPattern() : 0, voice);
+        rate.dim = r == 0;   // following the global step rate
+        return r == 0 ? rateNames()[(int) proc.state.getRawParameterValue (ids::rate)->load()].removeCharacters (" ")
+                      : juce::String (trackrate::name (r)).removeCharacters (" ");
+    };
+    rate.onStep = [this] (int d)
+    {
+        const int pat = getPattern ? getPattern() : 0;
+        proc.bank.setRate (pat, voice, proc.bank.rate (pat, voice) + (d > 0 ? 1 : -1));
+        if (onChanged) onChanged();
+    };
+    rate.onClick = [this] { showRateMenu(); };
+    rate.onDoubleClick = [this]
+    {
+        proc.bank.setRate (getPattern ? getPattern() : 0, voice, 0);
+        if (onChanged) onChanged();
+    };
+    rate.setTooltip ("Track rate: click to choose, drag to change. Grey = follows the global step rate.");
+    addAndMakeVisible (rate);
+}
+
+void TrackTail::showRateMenu()
+{
+    const int pat = getPattern ? getPattern() : 0;
+    const int cur = proc.bank.rate (pat, voice);
+    juce::PopupMenu m;
+    m.addSectionHeader (juce::String (voiceInfo (voice).name).toUpperCase() + " RATE");
+    m.addItem (1, "Global (" + rateNames()[(int) proc.state.getRawParameterValue (ids::rate)->load()] + ")", true, cur == 0);
+    m.addSeparator();
+    for (int r = 1; r < trackrate::kNum; ++r) m.addItem (1 + r, trackrate::name (r), true, cur == r);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&rate), [this, pat] (int res)
+    {
+        if (res <= 0) return;
+        proc.bank.setRate (pat, voice, res - 1);
+        if (onChanged) onChanged();
+    });
 }
 
 void TrackTail::resized()
@@ -170,7 +210,9 @@ void TrackTail::resized()
     auto r = getLocalBounds().reduced (0, 2);
     menu.setBounds (r.removeFromRight (26));
     r.removeFromRight (4);
-    length.setBounds (r);
+    length.setBounds (r.removeFromRight (34));
+    r.removeFromRight (4);
+    rate.setBounds (r);
 }
 
 void TrackTail::showMenu()
@@ -220,12 +262,13 @@ void TrackTail::showMenu()
         }
         else if (r == 6)
         {
-            clip.hasTrack = true; clip.trackLength = len;
+            clip.hasTrack = true; clip.trackLength = len; clip.trackRate = bank.rate (pat, voice);
             for (int i = 0; i < kMaxSteps; ++i) clip.track[(size_t) i] = bank.get (pat, voice, i);
         }
         else if (r == 7 && clip.hasTrack)
         {
             bank.setLength (pat, voice, clip.trackLength);
+            bank.setRate (pat, voice, clip.trackRate);
             for (int i = 0; i < kMaxSteps; ++i) bank.set (pat, voice, i, clip.track[(size_t) i]);
         }
         else if (r > 100 && r < 200)
@@ -511,6 +554,7 @@ void PatternSelector::mouseDown (const juce::MouseEvent& e)
             for (int v = 0; v < kNumVoices; ++v)
             {
                 clip.patternLengths[(size_t) v] = bank.length (idx, v);
+                clip.patternRates[(size_t) v] = bank.rate (idx, v);
                 for (int s = 0; s < kMaxSteps; ++s) clip.pattern[(size_t) v][(size_t) s] = bank.get (idx, v, s);
             }
         }
@@ -519,6 +563,7 @@ void PatternSelector::mouseDown (const juce::MouseEvent& e)
             for (int v = 0; v < kNumVoices; ++v)
             {
                 bank.setLength (idx, v, clip.patternLengths[(size_t) v]);
+                bank.setRate (idx, v, clip.patternRates[(size_t) v]);
                 for (int s = 0; s < kMaxSteps; ++s) bank.set (idx, v, s, clip.pattern[(size_t) v][(size_t) s]);
             }
         }
@@ -530,6 +575,7 @@ void PatternSelector::mouseDown (const juce::MouseEvent& e)
             for (int v = 0; v < kNumVoices; ++v)
             {
                 bank.setLength (idx, v, tmp->length (r - 100, v));
+                bank.setRate (idx, v, tmp->rate (r - 100, v));
                 for (int s = 0; s < kMaxSteps; ++s) bank.set (idx, v, s, tmp->get (r - 100, v, s));
             }
         }

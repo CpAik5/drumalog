@@ -43,6 +43,8 @@ Each voice also declicks its own retriggers, so fast rolls don't click.
 
 ### Sequencer
 - **16 patterns**, 12 tracks, up to **64 steps per track**. Each track has its own length, so you can build polymeters.
+- **Per-track rate:** every track can run at its own note value (1/2, 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32)
+  or follow the global step rate. For example, run the hats in 1/32 while the kick stays in 1/16.
 - **Step attributes:** velocity / accent, **probability**, **ratchets** (1-4), **trig conditions**
   (`FILL`, `!FILL`, `1:2`, `2:2`, `1:4` ... `4:4`), and **micro-timing nudge** (±50 % of a step).
 - **Swing** from 50-75 %, **Humanize**, and step rates of 1/8, 1/16, 1/16T and 1/32.
@@ -82,6 +84,7 @@ Each voice also declicks its own retriggers, so fast rolls don't click.
 | Velocity | In **VEL** mode, drag up or down on an active step |
 | Probability / Ratchet / Condition / Nudge | Pick the mode at the top right, then click, drag or scroll on steps. Double-click resets. |
 | Track length | Drag the number at the right of a row, or click it for the track menu |
+| Track rate | Click the rate box (e.g. `1/16`) left of the length and pick a value, or drag it. Grey means it follows the global rate; double-click resets it |
 | Track tools | The `...` button: Euclidean, fill, randomise, shift, reverse, copy and paste |
 | Pattern copy / paste / factory grooves | Right-click a pattern slot |
 | Pages (steps 17-64) | Page buttons 1-4 above the track names. **FOLLOW** makes the view track the playhead. |

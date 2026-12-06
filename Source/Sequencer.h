@@ -42,10 +42,21 @@ namespace step
     constexpr int accentVelocity  = 127;
 }
 
+// Per-track step rate. 0 follows the global Step Rate; the others are fixed
+// note values, so e.g. hats can run in 1/32 while the kick stays in 1/4.
+namespace trackrate
+{
+    constexpr int kNum = 9;   // Global, 1/2, 1/4, 1/4 T, 1/8, 1/8 T, 1/16, 1/16 T, 1/32
+    const char* name (int r);       // "1/16", "1/8 T", ... ("GLOBAL" for 0)
+    double beats (int r, double globalStepBeats) noexcept;   // step length in quarter notes
+    bool isTriplet (double stepBeats) noexcept;
+}
+
 struct Pattern
 {
     std::atomic<uint32_t> steps[kNumVoices][kMaxSteps];
     std::atomic<int> length[kNumVoices];
+    std::atomic<int> rate[kNumVoices];   // trackrate index, 0 = global
     Pattern() { clear(); }
     void clear() noexcept;
     int maxLength() const noexcept;
@@ -61,6 +72,8 @@ public:
     void set (int p, int v, int s, uint32_t val) noexcept { (*this)[p].steps[v][s].store (val, std::memory_order_relaxed); }
     int length (int p, int v) const noexcept { return (*this)[p].length[v].load (std::memory_order_relaxed); }
     void setLength (int p, int v, int len) noexcept { (*this)[p].length[v].store (juce::jlimit (1, kMaxSteps, len), std::memory_order_relaxed); }
+    int rate (int p, int v) const noexcept { return (*this)[p].rate[v].load (std::memory_order_relaxed); }
+    void setRate (int p, int v, int r) noexcept { (*this)[p].rate[v].store (juce::jlimit (0, trackrate::kNum - 1, r), std::memory_order_relaxed); }
 
     void copyPattern (int from, int to) noexcept;
     void copyTrack (int fromP, int fromV, int toP, int toV) noexcept;
@@ -131,5 +144,6 @@ private:
     double lastP1 = -1.0e9;
 
     int64_t boundaryStep (int64_t fromStep, const SeqSettings& s, const PatternBank& bank) const noexcept;
+    const Slot& slotAt (double beat, double L) const noexcept { return beat >= (double) curFrom * L ? cur : prev; }
 };
 } // namespace dl

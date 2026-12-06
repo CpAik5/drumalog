@@ -9,9 +9,9 @@ using APVTS = juce::AudioProcessorValueTreeState;
 struct Clipboard
 {
     bool hasTrack = false, hasPattern = false;
-    int trackLength = 16;
+    int trackLength = 16, trackRate = 0;
     std::array<uint32_t, kMaxSteps> track {};
-    std::array<int, kNumVoices> patternLengths {};
+    std::array<int, kNumVoices> patternLengths {}, patternRates {};
     std::array<std::array<uint32_t, kMaxSteps>, kNumVoices> pattern {};
 };
 
@@ -85,10 +85,11 @@ public:
     std::function<void()> onChanged;
 private:
     void showMenu();
+    void showRateMenu();
     DrumalogProcessor& proc;
     int voice;
     Clipboard& clip;
-    DragBox length;
+    DragBox rate, length;
     juce::TextButton menu { "..." };
     juce::Random rng;
 };

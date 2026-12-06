@@ -11,11 +11,31 @@ const char* step::conditionName (int c)
 }
 
 // ---------------------------------------------------------------------------
+const char* trackrate::name (int r)
+{
+    static const char* names[] = { "GLOBAL", "1/2", "1/4", "1/4 T", "1/8", "1/8 T", "1/16", "1/16 T", "1/32" };
+    return names[juce::jlimit (0, kNum - 1, r)];
+}
+
+double trackrate::beats (int r, double globalStepBeats) noexcept
+{
+    static const double b[] = { 0.0, 2.0, 1.0, 2.0 / 3.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125 };
+    return r <= 0 || r >= kNum ? globalStepBeats : b[r];
+}
+
+bool trackrate::isTriplet (double stepBeats) noexcept
+{
+    const double x = stepBeats * 32.0;
+    return std::abs (x - std::round (x)) > 1.0e-6;
+}
+
+// ---------------------------------------------------------------------------
 void Pattern::clear() noexcept
 {
     for (int v = 0; v < kNumVoices; ++v)
     {
         length[v].store (16, std::memory_order_relaxed);
+        rate[v].store (0, std::memory_order_relaxed);
         for (int s = 0; s < kMaxSteps; ++s)
             steps[v][s].store (step::empty, std::memory_order_relaxed);
     }
@@ -37,6 +57,7 @@ void PatternBank::copyPattern (int from, int to) noexcept
 void PatternBank::copyTrack (int fromP, int fromV, int toP, int toV) noexcept
 {
     setLength (toP, toV, length (fromP, fromV));
+    setRate (toP, toV, rate (fromP, fromV));
     for (int s = 0; s < kMaxSteps; ++s) set (toP, toV, s, get (fromP, fromV, s));
 }
 
@@ -52,7 +73,9 @@ juce::ValueTree PatternBank::toValueTree() const
             int last = -1;
             for (int s = 0; s < kMaxSteps; ++s)
                 if (get (p, v, s) != step::empty) last = s;
-            juce::String str = juce::String (length (p, v)) + "|";
+            juce::String str = juce::String (length (p, v));
+            if (rate (p, v) != 0) str << "@" << rate (p, v);
+            str << "|";
             for (int s = 0; s <= last; ++s)
             {
                 if (s > 0) str << ",";
@@ -77,7 +100,9 @@ void PatternBank::fromValueTree (const juce::ValueTree& tree)
         {
             const juce::String str = pt.getProperty ("t" + juce::String (v)).toString();
             if (str.isEmpty()) continue;
-            setLength (p, v, str.upToFirstOccurrenceOf ("|", false, false).getIntValue());
+            const juce::String head = str.upToFirstOccurrenceOf ("|", false, false);
+            setLength (p, v, head.getIntValue());
+            if (head.contains ("@")) setRate (p, v, head.fromFirstOccurrenceOf ("@", false, false).getIntValue());
             juce::StringArray toks;
             toks.addTokens (str.fromFirstOccurrenceOf ("|", false, false), ",", "");
             for (int s = 0; s < std::min (toks.size(), kMaxSteps); ++s)
@@ -133,7 +158,17 @@ int64_t SequencerEngine::boundaryStep (int64_t fromStep, const SeqSettings& s, c
     int64_t q, origin = 0;
     if (s.switchMode == 0)      q = std::max<int64_t> (1, (int64_t) std::llround (1.0 / s.stepBeats));
     else if (s.switchMode == 1) q = std::max<int64_t> (1, (int64_t) std::llround (4.0 / s.stepBeats));
-    else                        { q = bank[cur.pattern].maxLength(); origin = cur.start; }
+    else
+    {
+        // pattern end: the longest track, measured in time (tracks may run at different rates)
+        double beats = 0.0;
+        const Pattern& pat = bank[cur.pattern];
+        for (int v = 0; v < kNumVoices; ++v)
+            beats = std::max (beats, pat.length[v].load (std::memory_order_relaxed)
+                                         * trackrate::beats (pat.rate[v].load (std::memory_order_relaxed), s.stepBeats));
+        q = std::max<int64_t> (1, (int64_t) std::ceil (beats / s.stepBeats - 1.0e-9));
+        origin = cur.start;
+    }
     const int64_t rel = fromStep - origin;
     return origin + floorDiv (rel + q - 1, q) * q;
 }
@@ -186,60 +221,76 @@ int SequencerEngine::process (const TransportState& t, const SeqSettings& s, con
     }
     else pendingSwitch = -1;
 
-    const int64_t kStart = (int64_t) std::floor (p0 / L) - 2;
-    const int64_t kEnd   = (int64_t) std::floor (p1 / L) + 1;
-    const double swingOffset = (2.0 * juce::jlimit (0.5, 0.75, (double) s.swing) - 1.0) * L;
+    // Apply a pattern switch that falls inside this block up-front: from here on
+    // the slot for any time is chosen by comparing it with the switch point.
+    const int64_t kEnd = (int64_t) std::floor (p1 / L) + 1;
+    if (pendingSwitch >= 0 && pendingSwitch <= kEnd)
+    {
+        prev = cur;
+        cur = { pendingPattern, pendingSwitch };
+        curFrom = pendingSwitch;
+        curPattern = cur.pattern;
+        pendingSwitch = -1;
+    }
+    const double switchBeat = (double) curFrom * L;
+    const double swingAmt = 2.0 * juce::jlimit (0.5, 0.75, (double) s.swing) - 1.0;
     int n = 0;
 
-    for (int64_t k = kStart; k <= kEnd; ++k)
+    for (int v = 0; v < kNumVoices; ++v)
     {
-        if (pendingSwitch >= 0 && k >= pendingSwitch)
+        for (int slotIdx = 0; slotIdx < 2; ++slotIdx)
         {
-            prev = cur;
-            cur = { pendingPattern, pendingSwitch };
-            curFrom = pendingSwitch;
-            curPattern = cur.pattern;
-            pendingSwitch = -1;
-        }
-        const Slot& sl = k >= curFrom ? cur : prev;
-        const Pattern& pat = bank[sl.pattern];
-        double base = (double) k * L;
-        if ((k & 1) != 0) base += swingOffset;
+            const Slot& sl = slotIdx == 0 ? prev : cur;
+            const double winLo = slotIdx == 0 ? -1.0e300 : switchBeat;
+            const double winHi = slotIdx == 0 ? switchBeat : 1.0e300;
+            if (winHi <= p0 - 4.0 || winLo >= p1 + 4.0) continue;
 
-        for (int v = 0; v < kNumVoices; ++v)
-        {
+            const Pattern& pat = bank[sl.pattern];
+            const double Lv = trackrate::beats (pat.rate[v].load (std::memory_order_relaxed), L);
             const int len = std::max (1, pat.length[v].load (std::memory_order_relaxed));
-            const int64_t rel = k - sl.start;
-            const int idx = (int) posMod (rel, len);
-            const uint32_t st = pat.steps[v][idx].load (std::memory_order_relaxed);
-            const int vel = step::vel (st);
-            if (vel == 0) continue;
-            if (! conditionPasses (step::cond (st), floorDiv (rel, len), s.fill)) continue;
+            const double origin = (double) sl.start * L;
+            const bool swingable = ! trackrate::isTriplet (Lv);
+            const int64_t jStart = (int64_t) std::floor ((p0 - origin) / Lv) - 2;
+            const int64_t jEnd   = (int64_t) std::floor ((p1 - origin) / Lv) + 1;
 
-            const int r = step::ratchet (st);
-            const double start = base + step::nudge (st) * 0.01 * L;
-            bool rolled = false, passes = true;
-            for (int j = 0; j < r; ++j)
+            for (int64_t j = jStart; j <= jEnd; ++j)
             {
-                const double tj = start + j * (L / r);
-                if (tj < p0 || tj >= p1) continue;
-                if (! rolled)
-                {
-                    rolled = true;
-                    const int prob = step::prob (st);
-                    passes = prob >= 100 || (int) (hash (k, v, 0xA5A5u) % 100u) < prob;
-                }
-                if (! passes || n >= kMaxEvents) break;
+                double base = origin + (double) j * Lv;
+                if (base < winLo || base >= winHi) continue;
+                if (swingable && posMod (j, 2) == 1) base += swingAmt * Lv;
 
-                float velocity = (float) vel / 127.0f;
-                if (j > 0) velocity *= 0.85f;
-                if (s.humanize > 0.0f)
+                const int idx = (int) posMod (j, len);
+                const uint32_t st = pat.steps[v][idx].load (std::memory_order_relaxed);
+                const int vel = step::vel (st);
+                if (vel == 0) continue;
+                if (! conditionPasses (step::cond (st), floorDiv (j, len), s.fill)) continue;
+
+                const int64_t key = j * 64 + sl.start;   // deterministic per step
+                const int r = step::ratchet (st);
+                const double start = base + step::nudge (st) * 0.01 * Lv;
+                bool rolled = false, passes = true;
+                for (int rj = 0; rj < r; ++rj)
                 {
-                    const float rnd = (float) (hash (k, v * 8 + j, 0x5EEDu) & 0xFFFF) / 65535.0f * 2.0f - 1.0f;
-                    velocity *= 1.0f + rnd * 0.3f * s.humanize;
+                    const double tj = start + rj * (Lv / r);
+                    if (tj < p0 || tj >= p1) continue;
+                    if (! rolled)
+                    {
+                        rolled = true;
+                        const int prob = step::prob (st);
+                        passes = prob >= 100 || (int) (hash (key, v, 0xA5A5u) % 100u) < prob;
+                    }
+                    if (! passes || n >= kMaxEvents) break;
+
+                    float velocity = (float) vel / 127.0f;
+                    if (rj > 0) velocity *= 0.85f;
+                    if (s.humanize > 0.0f)
+                    {
+                        const float rnd = (float) (hash (key, v * 8 + rj, 0x5EEDu) & 0xFFFF) / 65535.0f * 2.0f - 1.0f;
+                        velocity *= 1.0f + rnd * 0.3f * s.humanize;
+                    }
+                    const int offset = juce::jlimit (0, numSamples - 1, (int) ((tj - p0) / ppqPerSample));
+                    events[n++] = { offset, v, juce::jlimit (0.0f, 1.0f, velocity) };
                 }
-                const int offset = juce::jlimit (0, numSamples - 1, (int) ((tj - p0) / ppqPerSample));
-                events[n++] = { offset, v, juce::jlimit (0.0f, 1.0f, velocity) };
             }
         }
     }
@@ -254,12 +305,15 @@ int SequencerEngine::process (const TransportState& t, const SeqSettings& s, con
     }
 
     // UI feedback
-    const int64_t kNow = (int64_t) std::floor (p1 / L - 1.0e-9);
-    const Slot& sl = kNow >= curFrom ? cur : prev;
+    const double now = p1 - 1.0e-9;
+    const Slot& sl = slotAt (now, L);
     for (int v = 0; v < kNumVoices; ++v)
     {
-        const int len = std::max (1, bank[sl.pattern].length[v].load (std::memory_order_relaxed));
-        uiStep[v].store ((int) posMod (kNow - sl.start, len), std::memory_order_relaxed);
+        const Pattern& pat = bank[sl.pattern];
+        const double Lv = trackrate::beats (pat.rate[v].load (std::memory_order_relaxed), L);
+        const int len = std::max (1, pat.length[v].load (std::memory_order_relaxed));
+        const int64_t j = (int64_t) std::floor ((now - (double) sl.start * L) / Lv);
+        uiStep[v].store ((int) posMod (j, len), std::memory_order_relaxed);
     }
     uiPlayingPattern.store (sl.pattern);
     uiRunning.store (true);
@@ -269,9 +323,10 @@ int SequencerEngine::process (const TransportState& t, const SeqSettings& s, con
 void SequencerEngine::recordHit (PatternBank& bank, int voice, double ppq, int velocity) const noexcept
 {
     const double L = lastStepBeats;
-    const int64_t k = (int64_t) std::llround (ppq / L);
+    const double Lv = trackrate::beats (bank.rate (cur.pattern, voice), L);
+    const int64_t j = (int64_t) std::llround ((ppq - (double) cur.start * L) / Lv);
     const int len = std::max (1, bank.length (cur.pattern, voice));
-    const int idx = (int) posMod (k - cur.start, len);
+    const int idx = (int) posMod (j, len);
     const uint32_t old = bank.get (cur.pattern, voice, idx);
     bank.set (cur.pattern, voice, idx, step::withVel (old, juce::jlimit (1, 127, velocity)));
 }

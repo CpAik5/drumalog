@@ -195,6 +195,59 @@ int main (int argc, char** argv)
               << juce::String (audioSeconds, 0) << " s of audio rendered in " << juce::String (renderSeconds, 2) << " s) ==" << std::endl;
     check (cpu < 25.0, "CPU usage unexpectedly high");
 
+    // ---- 2b. per-track rates ------------------------------------------------------
+    {
+        std::cout << "== Per-track rates (one 4/4 bar at 120 BPM) ==" << std::endl;
+        auto bank = std::make_unique<PatternBank>();
+        auto fillTrack = [&] (int v, int len, int rate)
+        {
+            bank->setLength (0, v, len);
+            bank->setRate (0, v, rate);
+            for (int i = 0; i < len; ++i) bank->set (0, v, i, step::make (100));
+        };
+        fillTrack (Kick, 4, 2);      // 1/4
+        fillTrack (ClosedHat, 16, 8); // 1/32
+        fillTrack (Snare, 16, 0);    // global (1/16)
+        fillTrack (OpenHat, 3, 3);   // 1/4 T
+        fillTrack (Clap, 4, 1);      // 1/2
+        auto engine = std::make_unique<SequencerEngine>();
+        SeqSettings ss; ss.stepBeats = 0.25f; ss.swing = 0.5f;
+        TransportState ts; ts.playing = true; ts.bpm = 120.0;
+        const double fsr = 48000.0; const int blk = 512;
+        const int barSamples = (int) (fsr * 2.0);   // 4 beats at 120 BPM
+        std::array<int, kNumVoices> count {};
+        std::vector<int> kickAt;
+        SeqEvent ev[SequencerEngine::kMaxEvents];
+        for (int pos = 0; pos < barSamples; pos += blk)
+        {
+            ts.ppq = pos * ts.bpm / (60.0 * fsr);
+            const int nEv = engine->process (ts, ss, *bank, std::min (blk, barSamples - pos), fsr, ev);
+            for (int i = 0; i < nEv; ++i)
+            {
+                ++count[(size_t) ev[i].voice];
+                if (ev[i].voice == Kick) kickAt.push_back (pos + ev[i].offset);
+            }
+        }
+        auto expect = [&] (int v, int n, const char* what)
+        {
+            std::cout << "  " << juce::String (what).paddedRight (' ', 18) << count[(size_t) v] << " hits (expected " << n << ")" << std::endl;
+            check (count[(size_t) v] == n, juce::String (what) + " hit count");
+        };
+        expect (Kick, 4, "Kick 1/4");
+        expect (Clap, 2, "Clap 1/2");
+        expect (OpenHat, 6, "Open hat 1/4 T");
+        expect (Snare, 16, "Snare global 1/16");
+        expect (ClosedHat, 32, "Closed hat 1/32");
+        bool onBeat = kickAt.size() == 4;
+        for (size_t i = 0; i < kickAt.size(); ++i) onBeat = onBeat && std::abs (kickAt[i] - (int) i * 24000) <= 1;
+        check (onBeat, "kick 1/4 lands exactly on the beats");
+
+        auto copy = std::make_unique<PatternBank>();
+        copy->fromValueTree (bank->toValueTree());
+        check (copy->rate (0, ClosedHat) == 8 && copy->rate (0, OpenHat) == 3 && copy->rate (0, Snare) == 0,
+               "track rates survive save / load");
+    }
+
     // ---- 3. state round trip ----------------------------------------------------------
     {
         proc->bank.set (5, Perc, 13, step::make (77, 40, 3, step::OneOfFour, -12));

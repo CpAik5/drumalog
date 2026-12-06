@@ -88,6 +88,7 @@ private:
     int selectedVoice = 0;
     int lastEditPattern = -1;
     int lastKit = -1;
+    int lastGlobalRate = -1;
     double lastBpm = 0.0;
     std::unique_ptr<juce::FileChooser> chooser;
 

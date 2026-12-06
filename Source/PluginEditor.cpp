@@ -191,7 +191,7 @@ void DrumalogEditor::layoutContent()
     // grid ----------------------------------------------------------------------
     r.removeFromTop (10);
     auto numbers = r.removeFromTop (20);
-    const int headerW = 112, tailW = 74;
+    const int headerW = 112, tailW = 126;
     auto pagesR = numbers.removeFromLeft (headerW);
     followButton.setBounds (numbers.removeFromRight (tailW).reduced (0, 1));
     for (int i = 0; i < 4; ++i) pageButtons[i].setBounds (pagesR.removeFromLeft (22).reduced (1, 1));
@@ -292,6 +292,9 @@ void DrumalogEditor::timerCallback()
 
     const int kit = proc.kitIndex.load();
     if (kit != lastKit) { lastKit = kit; kitBox.setSelectedItemIndex (kit, juce::dontSendNotification); }
+
+    const int globalRate = (int) proc.state.getRawParameterValue (ids::rate)->load();
+    if (globalRate != lastGlobalRate) { lastGlobalRate = globalRate; for (auto& t : tails) t->repaint(); }
 
     const int ep = editPattern();
     if (ep != lastEditPattern)
